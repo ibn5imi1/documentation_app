@@ -1,8 +1,10 @@
-// الحقول الإضافية المشتركة بين تقارير البيانات المالية والبحثية
+// الحقول الإضافية المشتركة بين تقارير البيانات المالية والمرحلية
+// format: 'money'  رقم مع فواصل الآلاف أثناء الكتابة
+// format: 'integer' أرقام صحيحة فقط
 export const financialFields = [
-  { name: 'feeByData', label: 'الأجر بموجب البيانات', type: 'number', attrs: 'min="0" step="any"' },
-  { name: 'price', label: 'السعر', type: 'number', attrs: 'min="0" step="any"' },
-  { name: 'auditYear', label: 'سنة التدقيق', type: 'number', attrs: 'min="1900" max="2100" step="1"' },
-  { name: 'yearsCount', label: 'عدد السنوات', type: 'number', attrs: 'min="0" step="1"' },
+  { name: 'feeByData', label: 'الأجر بموجب البيانات', format: 'money' },
+  { name: 'price', label: 'السعر', format: 'money' },
+  { name: 'auditYear', label: 'سنة التدقيق', format: 'integer', maxLength: 4 },
+  { name: 'yearsCount', label: 'عدد السنوات', format: 'integer', maxLength: 3 },
   { name: 'notes', label: 'ملاحظات', type: 'textarea' },
 ];

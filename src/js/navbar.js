@@ -12,8 +12,7 @@ export function initNavbar() {
   dropdowns.forEach((dropdown) => {
     const toggle = dropdown.querySelector('.dropdown-toggle');
 
-    toggle.addEventListener('click', (e) => {
-      e.stopPropagation();
+    toggle.addEventListener('click', () => {
       const willOpen = !dropdown.classList.contains('open');
       closeAll();
       dropdown.classList.toggle('open', willOpen);
@@ -25,7 +24,10 @@ export function initNavbar() {
   });
 
   // إغلاق عند الضغط خارج القائمة أو زر Escape
-  document.addEventListener('click', closeAll);
+  // الضغط خارج القائمة يغلقها (بدون stopPropagation حتى تُغلق القوائم الأخرى أيضاً)
+  document.addEventListener('click', (e) => {
+    if (!e.composedPath().some((el) => el.classList?.contains('dropdown'))) closeAll();
+  });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closeAll();
   });

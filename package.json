@@ -15,11 +15,13 @@
     "appId": "com.altawtheeq.app",
     "productName": "التوثيق",
     "directories": {
-      "output": "release"
+      "output": "release",
+      "buildResources": "build"
     },
     "files": [
       "dist/**/*",
-      "electron/**/*"
+      "electron/**/*",
+      "build/icon.png"
     ],
     "win": {
       "target": "nsis"
@@ -40,6 +42,6 @@
     "wait-on": "^9.5.1"
   },
   "dependencies": {
-    "@fontsource/ibm-plex-sans-arabic": "^5.3.1"
+    "@fontsource-variable/cairo": "^5.3.1"
   }
 }

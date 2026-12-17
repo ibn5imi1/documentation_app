@@ -2,7 +2,7 @@ import { icon } from '../icons.js';
 
 const tiles = [
   { href: '#/outgoing/financial', label: 'تقارير بيانات مالية', hint: 'سجل الصادر', icon: 'financial', tone: 'emerald' },
-  { href: '#/outgoing/research', label: 'تقارير بيانات بحثية', hint: 'سجل الصادر', icon: 'research', tone: 'sky' },
+  { href: '#/outgoing/research', label: 'تقارير بيانات مرحلية', hint: 'سجل الصادر', icon: 'research', tone: 'sky' },
   { href: '#/outgoing/books', label: 'كتب ومذكرات', hint: 'سجل الصادر', icon: 'books', tone: 'amber' },
   { href: '#/incoming', label: 'سجل الوارد', hint: 'المراسلات الواردة', icon: 'incoming', tone: 'violet' },
   { href: '#/attendance', label: 'سجل الحضور', hint: 'متابعة الحضور والانصراف', icon: 'attendance', tone: 'rose' },

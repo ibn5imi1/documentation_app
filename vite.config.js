@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite';
+import { resolve } from 'node:path';
 
 export default defineConfig({
   root: 'src',
@@ -7,5 +8,12 @@ export default defineConfig({
   build: {
     outDir: '../dist',
     emptyOutDir: true,
+    rollupOptions: {
+      // صفحتان: التطبيق الرئيسي وشاشة الانطلاق
+      input: {
+        main: resolve(import.meta.dirname, 'src/index.html'),
+        splash: resolve(import.meta.dirname, 'src/splash.html'),
+      },
+    },
   },
 });

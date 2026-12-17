@@ -1,16 +1,15 @@
-import '@fontsource/ibm-plex-sans-arabic/arabic-400.css';
-import '@fontsource/ibm-plex-sans-arabic/arabic-500.css';
-import '@fontsource/ibm-plex-sans-arabic/arabic-600.css';
-import '@fontsource/ibm-plex-sans-arabic/arabic-700.css';
-import '@fontsource/ibm-plex-sans-arabic/latin-400.css';
-import '@fontsource/ibm-plex-sans-arabic/latin-600.css';
+import '@fontsource-variable/cairo/wght.css'; // خط Cairo (يعمل بدون إنترنت)
 
 import '../css/forms.css';
 
 import { hydrateIcons } from './icons.js';
 import { initNavbar } from './navbar.js';
+import { initTitlebar } from './titlebar.js';
+import { initFiscalYearPicker } from './fiscal-year-picker.js';
 import { startRouter } from './router.js';
 
 hydrateIcons();
+initTitlebar();
 initNavbar();
+initFiscalYearPicker(document.getElementById('fiscal-year'));
 startRouter();

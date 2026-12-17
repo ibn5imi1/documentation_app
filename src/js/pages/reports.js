@@ -1,8 +1,17 @@
-import { placeholderPage } from './placeholder.js';
+import { createHubPage } from './hub.js';
 
-export default placeholderPage({
+export const reportPages = [
+  { path: '/reports/outgoing-financial', label: 'سجل الصادر تقارير البيانات المالية', hint: 'تقرير', icon: 'financial', tone: 'emerald' },
+  { path: '/reports/outgoing-research', label: 'سجل الصادر تقارير البيانات المرحلية', hint: 'تقرير', icon: 'research', tone: 'sky' },
+  { path: '/reports/outgoing-books', label: 'سجل الصادر كتب ومذكرات', hint: 'تقرير', icon: 'books', tone: 'amber' },
+  { path: '/reports/activity', label: 'سجل مراقبة النشاط', hint: 'تقرير', icon: 'activity', tone: 'rose' },
+  { path: '/reports/audit-years', label: 'سجل متابعة سنوات التدقيق', hint: 'تقرير', icon: 'audit', tone: 'violet' },
+  { path: '/reports/main', label: 'السجل الرئيسي', hint: 'تقرير', icon: 'layers', tone: 'indigo' },
+];
+
+export default createHubPage({
   title: 'التقارير',
-  breadcrumb: '',
-  iconName: 'reports',
-  tone: 'indigo',
+  description: 'اختر التقرير الذي تريد عرضه.',
+  sectionTitle: 'التقارير المتاحة',
+  tiles: reportPages.map((p) => ({ ...p, href: '#' + p.path })),
 });

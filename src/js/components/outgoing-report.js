@@ -1,0 +1,274 @@
+import { icon } from '../icons.js';
+import { fileIcon, fileType, formatSize } from '../file-icons.js';
+import { alertDialog, confirmDialog, openPanel } from './modal.js';
+import { attachDatePicker, datePickerHtml, formatDateLong, toIso } from './date-picker.js';
+import { getFiscalYear } from '../fiscal-year.js';
+import { esc, formatMoney, requestEdit } from '../utils.js';
+
+const dash = '<span class="muted">—</span>';
+
+/**
+ * صفحة تقرير لسجل صادر: فلتر التاريخ من/إلى + جدول السجلات + إجراءات (عرض، تعديل، حذف).
+ */
+export function createOutgoingReport({ collection, registerPath, title, registerTitle, iconName, tone, extraFields = [] }) {
+  let root = null;
+  let all = []; // سجلات السنة المالية المختارة
+  let range = { from: '', to: '' };
+  let pickers = [];
+
+  const inFiscalYear = (r) => String(r.date || '').slice(0, 4) === String(getFiscalYear());
+
+  function render() {
+    return `
+      <section class="page-header">
+        <span class="dd-icon tone-${tone}">${icon(iconName, 26)}</span>
+        <div>
+          <p class="breadcrumb">التقارير</p>
+          <h1>${title}</h1>
+        </div>
+      </section>
+
+      <div class="card filter-card">
+        <div class="filter-title">${icon('filter', 18)} فترة التقرير</div>
+        <div class="filter-fields">
+          <div class="field"><span>من تاريخ</span><div data-picker="from">${datePickerHtml('from')}</div></div>
+          <div class="field"><span>إلى تاريخ</span><div data-picker="to">${datePickerHtml('to')}</div></div>
+          <button type="button" class="btn btn-primary" id="btn-search">${icon('search', 18)} بحث</button>
+        </div>
+      </div>
+
+      <section class="card table-card">
+        <div class="form-head">
+          <h2>النتائج <span class="fy-badge">${getFiscalYear()}</span> <span class="count" id="rep-count"></span></h2>
+        </div>
+        <div class="rep-body">
+          <div id="rep-table"></div>
+          <div class="loader" id="rep-loader" hidden>
+            <span class="spinner"></span>
+            <span>جارٍ تحميل البيانات...</span>
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
+  function filtered() {
+    return all
+      .filter((r) => (!range.from || r.date >= range.from) && (!range.to || r.date <= range.to))
+      .sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.createdAt || '').localeCompare(b.createdAt || ''));
+  }
+
+  function renderTable() {
+    const box = root.querySelector('#rep-table');
+    const rows = filtered();
+    root.querySelector('#rep-count').textContent = `(${rows.length})`;
+
+    if (range.from && range.to && range.from > range.to) {
+      box.innerHTML = `<p class="file-empty">تاريخ "من" يجب أن يكون قبل تاريخ "إلى".</p>`;
+      return;
+    }
+    if (!rows.length) {
+      box.innerHTML = `<p class="file-empty">لا توجد سجلات في هذه الفترة.</p>`;
+      return;
+    }
+
+    box.innerHTML = `
+      <div class="table-scroll report-scroll">
+        <table class="table">
+          <thead><tr><th class="cell-idx">ت</th><th>اسم الجهة</th><th>رقم الكتاب</th><th>تاريخ الكتاب</th><th>الموضوع</th><th>إجراءات</th></tr></thead>
+          <tbody>
+            ${rows
+              .map(
+                (r, i) => `
+              <tr data-id="${r.id}">
+                <td class="cell-idx">${i + 1}</td>
+                <td class="cell-wrap">${esc(r.entity) || dash}</td>
+                <td><span class="pill">${esc(r.number)}</span></td>
+                <td>${esc(formatDateLong(r.date)) || dash}</td>
+                <td class="cell-long">${esc(r.subject) || dash}</td>
+                <td class="row-actions">
+                  <button type="button" class="icon-btn view" data-act="view" title="عرض كامل">${icon('eye', 18)}</button>
+                  <button type="button" class="icon-btn" data-act="edit" title="تعديل">${icon('edit', 18)}</button>
+                  <button type="button" class="icon-btn danger" data-act="delete" title="حذف">${icon('trash', 18)}</button>
+                </td>
+              </tr>`
+              )
+              .join('')}
+          </tbody>
+        </table>
+      </div>`;
+  }
+
+  // ===== عرض السجل كاملاً (قراءة فقط) =====
+  function viewRecord(r) {
+    const item = (label, value, cls = '') => `
+      <div class="view-item ${cls}"><span>${label}</span><div>${value || dash}</div></div>`;
+
+    const extras = extraFields
+      .map((x) => {
+        const v = r[x.name];
+        const shown = x.format === 'money' && v ? formatMoney(v) : v;
+        return item(x.label, esc(shown), x.type === 'textarea' ? 'full pre' : x.format ? 'num' : '');
+      })
+      .join('');
+
+    const files = r.attachments || [];
+    const filesHtml = files.length
+      ? `<ul class="file-list">${files
+          .map(
+            (f) => `
+          <li class="file-item" data-stored="${esc(f.stored)}" data-name="${esc(f.ext ? `${f.name}.${f.ext}` : f.name)}">
+            ${fileIcon(f.ext, 40)}
+            <div class="file-info">
+              <div class="file-name" title="${esc(f.name)}">${esc(f.name)}</div>
+              <div class="file-meta">${fileType(f.ext).kind} · ${formatSize(f.size)}</div>
+            </div>
+            <div class="file-actions always">
+              <button type="button" class="icon-btn" data-file="open" title="فتح">${icon('open', 18)}</button>
+              <button type="button" class="icon-btn" data-file="download" title="تحميل">${icon('download', 18)}</button>
+            </div>
+          </li>`
+          )
+          .join('')}</ul>`
+      : `<p class="file-empty">لا توجد مرفقات.</p>`;
+
+    const { body } = openPanel({
+      title: `السجل ${r.number}`,
+      iconName: 'eye',
+      bodyHtml: `
+        <p class="view-note">${icon('eye', 14)} عرض فقط، لا يمكن التعديل من هنا.</p>
+        <div class="view-grid">
+          ${item('رقم الكتاب', `<span class="pill">${esc(r.number)}</span>`)}
+          ${item('تاريخ الكتاب', esc(formatDateLong(r.date)))}
+          ${item('اسم الجهة', esc(r.entity), 'wide')}
+          ${item('الموضوع', esc(r.subject), 'full pre')}
+          ${extras}
+        </div>
+        <h4 class="view-sub">${icon('paperclip', 16)} المرفقات <span class="count">(${files.length})</span></h4>
+        ${filesHtml}`,
+    });
+
+    body.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-file]');
+      if (!btn) return;
+      const li = btn.closest('.file-item');
+      try {
+        if (btn.dataset.file === 'open') await window.api.files.open(li.dataset.stored);
+        else await window.api.files.download(li.dataset.stored, li.dataset.name);
+      } catch (err) {
+        alertDialog({ title: 'تنبيه', message: 'تعذر فتح الملف: ' + err.message, tone: 'error' });
+      }
+    });
+  }
+
+  async function onAction(e) {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const rec = all.find((r) => r.id === btn.closest('tr').dataset.id);
+    if (!rec) return;
+
+    if (btn.dataset.act === 'view') viewRecord(rec);
+
+    if (btn.dataset.act === 'edit') {
+      const ok = await confirmDialog({
+        title: 'تعديل السجل',
+        message: `سيتم فتح السجل ${rec.number} للتعديل في صفحة "${registerTitle}".`,
+        confirmText: 'تعديل',
+        iconName: 'edit',
+      });
+      if (!ok) return;
+      requestEdit(collection, rec.id);
+      location.hash = '#' + registerPath;
+    }
+
+    if (btn.dataset.act === 'delete') {
+      const ok = await confirmDialog({
+        title: 'حذف السجل',
+        message: `هل تريد حذف السجل ${rec.number} وكل مرفقاته؟ لا يمكن التراجع عن هذا.`,
+        confirmText: 'حذف',
+        tone: 'danger',
+        iconName: 'trash',
+      });
+      if (!ok) return;
+      await window.api.records.remove(collection, rec.id);
+      all = all.filter((r) => r !== rec);
+      renderTable();
+      alertDialog({ title: 'تمت العملية بنجاح', message: `تم حذف السجل ${rec.number}.` });
+    }
+  }
+
+  // التواريخ المختارة في الحقول (تُطبق فقط عند الضغط على بحث)
+  let pending = { from: '', to: '' };
+
+  function setPickers(from, to) {
+    pending = { from, to };
+    root.querySelector('[data-picker="from"] input').value = from;
+    root.querySelector('[data-picker="to"] input').value = to;
+    pickers.forEach((p) => p.refresh());
+  }
+
+  // إظهار اللودر أثناء تجهيز النتائج
+  const LOADER_MIN_MS = 400;
+  let searching = false;
+  async function withLoader(work) {
+    const loader = root.querySelector('#rep-loader');
+    const btn = root.querySelector('#btn-search');
+    searching = true;
+    loader.hidden = false;
+    btn.disabled = true;
+    const started = performance.now();
+    await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); // يرسم اللودر أولاً
+    try {
+      await work();
+    } finally {
+      const left = LOADER_MIN_MS - (performance.now() - started);
+      if (left > 0) await new Promise((r) => setTimeout(r, left));
+      if (root?.isConnected) {
+        loader.hidden = true;
+        btn.disabled = false;
+      }
+      searching = false;
+    }
+  }
+
+  function search() {
+    if (searching) return;
+    return withLoader(async () => {
+      range = { ...pending };
+      renderTable();
+    });
+  }
+
+  async function mount(el) {
+    root = el;
+    if (!window.api) {
+      el.querySelector('#rep-table').innerHTML = '<p class="file-empty">هذه الصفحة تعمل داخل تطبيق Electron فقط.</p>';
+      return;
+    }
+    pickers = ['from', 'to'].map((k) =>
+      attachDatePicker(el.querySelector(`[data-picker="${k}"] .date-field`), (iso) => {
+        pending[k] = iso;
+      })
+    );
+    el.querySelector('#btn-search').addEventListener('click', search);
+    el.querySelector('#rep-table').addEventListener('click', onAction);
+
+    // الافتراضي: السنة المالية كاملة، مع اللودر أثناء تحميل السجلات
+    setPickers(toIso(getFiscalYear(), 0, 1), toIso(getFiscalYear(), 11, 31));
+    await withLoader(async () => {
+      all = (await window.api.records.list(collection)).filter(inFiscalYear);
+      range = { ...pending };
+      renderTable();
+    });
+  }
+
+  return {
+    title,
+    render,
+    mount,
+    unmount() {
+      pickers.forEach((p) => p.destroy());
+      pickers = [];
+    },
+  };
+}

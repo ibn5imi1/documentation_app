@@ -4,17 +4,31 @@ import outgoingResearch from './pages/outgoing-research.js';
 import outgoingBooks from './pages/outgoing-books.js';
 import incoming from './pages/incoming.js';
 import attendance from './pages/attendance.js';
-import reports from './pages/reports.js';
+import reports, { reportPages } from './pages/reports.js';
+import outgoing from './pages/outgoing.js';
+import { placeholderPage } from './pages/placeholder.js';
+import reportOutgoingFinancial from './pages/report-outgoing-financial.js';
+import reportOutgoingResearch from './pages/report-outgoing-research.js';
+import reportOutgoingBooks from './pages/report-outgoing-books.js';
 
 // كل مسار يقابله صفحة. لإضافة صفحة جديدة: أنشئ ملفاً في pages/ وأضفه هنا.
 const routes = {
   '/': home,
+  '/outgoing': outgoing,
   '/outgoing/financial': outgoingFinancial,
   '/outgoing/research': outgoingResearch,
   '/outgoing/books': outgoingBooks,
   '/incoming': incoming,
   '/attendance': attendance,
   '/reports': reports,
+  // صفحات التقارير الست (مؤقتة حتى يُحدَّد محتواها)
+  ...Object.fromEntries(
+    reportPages.map((p) => [p.path, placeholderPage({ title: p.label, breadcrumb: 'التقارير', iconName: p.icon, tone: p.tone })])
+  ),
+  // التقارير الجاهزة (تحل محل الصفحات المؤقتة)
+  '/reports/outgoing-financial': reportOutgoingFinancial,
+  '/reports/outgoing-research': reportOutgoingResearch,
+  '/reports/outgoing-books': reportOutgoingBooks,
 };
 
 function currentPath() {
@@ -22,16 +36,11 @@ function currentPath() {
 }
 
 function updateActiveLinks(path) {
-  document.querySelectorAll('.nav-link, .dropdown-link').forEach((el) => el.classList.remove('active'));
-
-  document.querySelectorAll(`a[href="#${path}"]`).forEach((link) => {
-    if (link.closest('.navbar')) link.classList.add('active');
+  // الرابط يبقى مميزاً في صفحته وكل صفحاته الفرعية (مثل /outgoing/financial)
+  document.querySelectorAll('.navbar .nav-link').forEach((link) => {
+    const href = link.getAttribute('href')?.replace(/^#/, '');
+    link.classList.toggle('active', !!href && (path === href || path.startsWith(href + '/')));
   });
-
-  // تمييز "سجل الصادر" عند فتح أي صفحة فرعية تابعة له
-  if (path.startsWith('/outgoing/')) {
-    document.querySelector('[data-section="outgoing"] .dropdown-toggle')?.classList.add('active');
-  }
 }
 
 let currentPage = null;
@@ -57,6 +66,12 @@ function render() {
   currentPage = page;
   document.title = page ? `${page.title} | التوثيق` : 'التوثيق';
   updateActiveLinks(path);
+}
+
+// تنظيف الصفحة الحالية (يُستخدم قبل تحديث التطبيق كاملاً)
+export async function teardownCurrentPage() {
+  await currentPage?.unmount?.();
+  currentPage = null;
 }
 
 export function startRouter() {

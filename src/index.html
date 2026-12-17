@@ -1,4 +1,4 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
   <head>
     <meta charset="UTF-8" />
@@ -13,6 +13,36 @@
   <body>
     <div class="bg-glow" aria-hidden="true"></div>
 
+    <!-- شريط العنوان المخصص (بدل شريط النظام) -->
+    <div class="titlebar" id="titlebar">
+      <div class="tb-title">
+        <span class="tb-logo" data-icon="logo" data-size="13"></span>
+        <span class="tb-name">التوثيق</span>
+        <span class="tb-sub">نظام توثيق الصادر والوارد</span>
+      </div>
+      <div class="tb-credit">
+        <span>برمجة وتطوير <strong>محمد أحمد</strong></span>
+        <span class="tb-dot">•</span>
+        <span dir="ltr">+964 777 086 0343</span>
+        <span class="tb-dot">•</span>
+        <span dir="ltr">mohammedahmedkadhim@gmail.com</span>
+      </div>
+      <div class="tb-controls">
+        <button type="button" class="tb-btn" data-win="minimize" title="تصغير">
+          <svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6.5h8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        </button>
+        <button type="button" class="tb-btn" data-win="maximize" title="تكبير">
+          <svg class="ic-max" width="12" height="12" viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
+          <svg class="ic-restore" width="12" height="12" viewBox="0 0 12 12"><rect x="1.8" y="3.8" width="6.4" height="6.4" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4 3.8V3a1.3 1.3 0 0 1 1.3-1.3H9A1.3 1.3 0 0 1 10.3 3v3.7A1.3 1.3 0 0 1 9 8h-.8" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
+        </button>
+        <button type="button" class="tb-btn tb-close" data-win="close" title="إغلاق">
+          <svg width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="app-scroll" id="app-scroll">
+
     <header class="navbar">
       <a href="#/" class="brand">
         <span class="brand-mark" data-icon="logo" data-size="20"></span>
@@ -21,69 +51,18 @@
 
       <nav>
         <ul class="nav-list">
-          <li class="nav-item dropdown" data-section="outgoing">
-            <button
-              class="nav-link dropdown-toggle"
-              type="button"
-              aria-haspopup="true"
-              aria-expanded="false"
-            >
-              <span data-icon="outgoing" data-size="18"></span>
-              سجل الصادر
-              <span class="caret" data-icon="chevron" data-size="16"></span>
-            </button>
-            <div class="dropdown-menu" role="menu">
-              <a
-                href="#/outgoing/financial"
-                class="dropdown-link"
-                role="menuitem"
-              >
-                <span class="dd-icon tone-emerald" data-icon="financial"></span>
-                <span
-                  ><strong>تقارير بيانات مالية</strong
-                  ><small>الميزانيات والتقارير المالية الصادرة</small></span
-                >
-              </a>
-              <a
-                href="#/outgoing/research"
-                class="dropdown-link"
-                role="menuitem"
-              >
-                <span class="dd-icon tone-sky" data-icon="research"></span>
-                <span
-                  ><strong>تقارير بيانات بحثية</strong
-                  ><small>الدراسات ونتائج الأبحاث</small></span
-                >
-              </a>
-              <a href="#/outgoing/books" class="dropdown-link" role="menuitem">
-                <span class="dd-icon tone-amber" data-icon="books"></span>
-                <span
-                  ><strong>كتب ومذكرات</strong
-                  ><small>الخطابات والمذكرات الرسمية</small></span
-                >
-              </a>
-            </div>
-          </li>
-          <li class="nav-item">
-            <a href="#/incoming" class="nav-link"
-              ><span data-icon="incoming" data-size="18"></span>سجل الوارد</a
-            >
-          </li>
-          <li class="nav-item">
-            <a href="#/attendance" class="nav-link"
-              ><span data-icon="attendance" data-size="18"></span>سجل الحضور</a
-            >
-          </li>
-          <li class="nav-item">
-            <a href="#/reports" class="nav-link"
-              ><span data-icon="reports" data-size="18"></span>التقارير</a
-            >
-          </li>
+          <li class="nav-item"><a href="#/outgoing" class="nav-link"><span data-icon="outgoing" data-size="18"></span>سجل الصادر</a></li>
+          <li class="nav-item"><a href="#/incoming" class="nav-link"><span data-icon="incoming" data-size="18"></span>سجل الوارد</a></li>
+          <li class="nav-item"><a href="#/attendance" class="nav-link"><span data-icon="attendance" data-size="18"></span>سجل الحضور</a></li>
+          <li class="nav-item"><a href="#/reports" class="nav-link"><span data-icon="reports" data-size="18"></span>التقارير</a></li>
         </ul>
       </nav>
+
+      <div class="fy" id="fiscal-year"></div>
     </header>
 
     <main id="app" class="content"></main>
+    </div>
 
     <script type="module" src="./js/main.js"></script>
   </body>
