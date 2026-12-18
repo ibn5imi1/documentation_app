@@ -14,7 +14,7 @@
 npm install      # تثبيت الحزم (مرة واحدة)
 npm run dev      # وضع التطوير: يفتح نافذة Electron مع تحديث فوري عند الحفظ
 npm start        # بناء الواجهة ثم تشغيلها في Electron بدون خادم تطوير
-npm run build    # إنشاء ملف تثبيت للتطبيق داخل مجلد release/
+npm run build    # إنشاء ملف التثبيت release/documentation.exe (يختار المستخدم مكان التثبيت)
 ```
 
 ## هيكل المشروع

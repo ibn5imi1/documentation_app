@@ -1,7 +1,7 @@
 {
   "name": "altawtheeq",
   "productName": "التوثيق",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "تطبيق التوثيق - سطح المكتب",
   "type": "module",
   "main": "electron/main.cjs",
@@ -9,7 +9,7 @@
     "dev": "concurrently -k -n vite,electron -c blue,green \"vite\" \"wait-on tcp:5173 && cross-env VITE_DEV_SERVER_URL=http://localhost:5173 electron .\"",
     "build:web": "vite build",
     "start": "vite build && electron .",
-    "build": "vite build && electron-builder --win portable --x64 && node scripts/clean-release.cjs"
+    "build": "vite build && electron-builder --win nsis --x64 && node scripts/clean-release.cjs"
   },
   "build": {
     "appId": "com.altawtheeq.app",
@@ -26,7 +26,7 @@
     "win": {
       "target": [
         {
-          "target": "portable",
+          "target": "nsis",
           "arch": [
             "x64"
           ]
@@ -41,10 +41,24 @@
     "linux": {
       "target": "AppImage"
     },
-    "portable": {
+    "executableName": "documentation",
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "التوثيق",
+      "uninstallDisplayName": "التوثيق",
+      "installerLanguages": [
+        "ar_SA"
+      ],
+      "language": "1025",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
       "artifactName": "documentation.exe"
-    },
-    "executableName": "documentation"
+    }
   },
   "devDependencies": {
     "concurrently": "^10.1.0",
