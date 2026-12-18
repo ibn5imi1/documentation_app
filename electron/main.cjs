@@ -1,29 +1,17 @@
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs/promises');
+const fsSync = require('node:fs');
 const crypto = require('node:crypto');
 
 // ===== التخزين المحلي =====
 // البيانات تُحفظ في مجلد بيانات التطبيق (userData):
-//   data.json      كل السجلات
-//   attachments/   نسخ من الملفات المرفقة
+//   documentation.db  قاعدة بيانات SQLite (كل سجل صف مستقل)
+//   attachments/      نسخ من الملفات المرفقة
+const { createStore } = require('./db.cjs');
 const dataDir = () => app.getPath('userData');
-const dbFile = () => path.join(dataDir(), 'data.json');
 const attachmentsDir = () => path.join(dataDir(), 'attachments');
-
-async function readDb() {
-  try {
-    return JSON.parse(await fs.readFile(dbFile(), 'utf8'));
-  } catch {
-    return {};
-  }
-}
-
-async function writeDb(db) {
-  const tmp = dbFile() + '.tmp';
-  await fs.writeFile(tmp, JSON.stringify(db, null, 2), 'utf8');
-  await fs.rename(tmp, dbFile()); // كتابة آمنة: لا يتلف الملف لو انقطع التطبيق أثناء الحفظ
-}
+let store = null;
 
 // اسم الملف المخزّن يُولّده التطبيق فقط، ونرفض أي اسم آخر لمنع الوصول لملفات خارج المجلد
 function storedPath(stored) {
@@ -33,9 +21,29 @@ function storedPath(stored) {
   return path.join(attachmentsDir(), stored);
 }
 
+// ===== إنشاء نسخة احتياطية: مجلد فيه قاعدة البيانات والمرفقات =====
+const BACKUP_DB = 'documentation.db';
+const stamp = () => {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}`;
+};
+
+async function createBackup(parentDir, label = 'نسخة-احتياطية') {
+  const folder = path.join(parentDir, `التوثيق-${label}-${stamp()}`);
+  await fs.mkdir(path.join(folder, 'attachments'), { recursive: true });
+  store.backupTo(path.join(folder, BACKUP_DB));
+  for (const stored of store.allStoredFiles()) {
+    const from = storedPath(stored);
+    if (fsSync.existsSync(from)) await fs.copyFile(from, path.join(folder, 'attachments', stored));
+  }
+  return folder;
+}
+
+const winOf = (e) => BrowserWindow.fromWebContents(e.sender);
+
 function registerIpc() {
   // أزرار شريط العنوان المخصص
-  const winOf = (e) => BrowserWindow.fromWebContents(e.sender);
   ipcMain.on('window:minimize', (e) => winOf(e)?.minimize());
   ipcMain.on('window:toggle-maximize', (e) => {
     const w = winOf(e);
@@ -44,39 +52,67 @@ function registerIpc() {
   ipcMain.on('window:close', (e) => winOf(e)?.close());
   ipcMain.handle('window:is-maximized', (e) => !!winOf(e)?.isMaximized());
 
-  ipcMain.handle('records:list', async (_e, collection) => {
-    const db = await readDb();
-    return db[collection] || [];
-  });
-
-  ipcMain.handle('records:save', async (_e, collection, record) => {
-    const db = await readDb();
-    const list = db[collection] || [];
-    const now = new Date().toISOString();
-    let saved;
-    const idx = record.id ? list.findIndex((r) => r.id === record.id) : -1;
-    if (idx >= 0) {
-      saved = { ...list[idx], ...record, updatedAt: now };
-      list[idx] = saved;
-    } else {
-      saved = { ...record, id: crypto.randomUUID(), createdAt: now, updatedAt: now };
-      list.push(saved);
-    }
-    db[collection] = list;
-    await writeDb(db);
-    return saved;
-  });
-
-  ipcMain.handle('records:delete', async (_e, collection, id) => {
-    const db = await readDb();
-    const list = db[collection] || [];
-    const record = list.find((r) => r.id === id);
-    db[collection] = list.filter((r) => r.id !== id);
-    await writeDb(db);
+  // ===== السجلات (كل عملية تلمس سجلاً واحداً فقط) =====
+  ipcMain.handle('records:list', (_e, collection, filters) => store.list(collection, filters || {}));
+  ipcMain.handle('records:years', () => store.years());
+  ipcMain.handle('records:save', (_e, collection, record) => store.save(collection, record));
+  ipcMain.handle('records:delete', async (_e, _collection, id) => {
+    const record = store.remove(id);
     for (const f of record?.attachments || []) {
       await fs.rm(storedPath(f.stored), { force: true });
     }
     return true;
+  });
+
+  // ===== النسخ الاحتياطي =====
+  ipcMain.handle('backup:export', async (e) => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(winOf(e), {
+      title: 'اختر مكان حفظ النسخة الاحتياطية',
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    if (canceled || !filePaths[0]) return null;
+    const folder = await createBackup(filePaths[0]);
+    return { folder };
+  });
+
+  ipcMain.handle('backup:import', async (e, mode) => {
+    if (!['merge', 'replace'].includes(mode)) throw new Error('نوع استيراد غير صالح');
+    const { canceled, filePaths } = await dialog.showOpenDialog(winOf(e), {
+      title: 'اختر مجلد النسخة الاحتياطية',
+      properties: ['openDirectory'],
+    });
+    if (canceled || !filePaths[0]) return null;
+
+    const srcDir = filePaths[0];
+    const srcDb = path.join(srcDir, BACKUP_DB);
+    if (!fsSync.existsSync(srcDb)) throw new Error('هذا المجلد ليس نسخة احتياطية من التوثيق');
+
+    // قبل الاستبدال: نسخة احتياطية تلقائية من البيانات الحالية للأمان
+    let safety = null;
+    if (mode === 'replace') {
+      const dir = path.join(dataDir(), 'backups');
+      await fs.mkdir(dir, { recursive: true });
+      safety = await createBackup(dir, 'قبل-الاستبدال');
+    }
+
+    const result = store.importFrom(srcDb, mode);
+
+    // نسخ مرفقات السجلات المستوردة
+    await fs.mkdir(attachmentsDir(), { recursive: true });
+    for (const stored of result.files) {
+      const from = path.join(srcDir, 'attachments', path.basename(stored));
+      const to = storedPath(stored);
+      if (fsSync.existsSync(from) && !fsSync.existsSync(to)) await fs.copyFile(from, to);
+    }
+
+    // بعد الاستبدال: حذف مرفقات لم تعد مستخدمة
+    if (mode === 'replace') {
+      const used = store.allStoredFiles();
+      for (const name of await fs.readdir(attachmentsDir())) {
+        if (!used.has(name)) await fs.rm(path.join(attachmentsDir(), name), { force: true });
+      }
+    }
+    return { added: result.added, skipped: result.skipped, safety };
   });
 
   // اختيار ملفات ونسخها إلى مجلد المرفقات
@@ -202,12 +238,15 @@ function createWindow(splash) {
 }
 
 app.whenReady().then(() => {
+  store = createStore(dataDir());
   registerIpc();
   createWindow(createSplash());
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
+
+app.on('will-quit', () => store?.close());
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();

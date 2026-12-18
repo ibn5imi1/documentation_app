@@ -23,3 +23,6 @@ export function takePendingEdit(collection) {
   sessionStorage.removeItem(EDIT_KEY(collection));
   return id;
 }
+
+// رسالة الخطأ القادمة من Electron بدون المقدمة التقنية
+export const errMsg = (err) => String(err?.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');

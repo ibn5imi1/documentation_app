@@ -419,3 +419,20 @@ ul { list-style: none; }
 .tb-credit strong { color: var(--primary); font-weight: 700; }
 .tb-dot { color: #dccbb8; }
 @media (max-width: 1100px) { .tb-sub { display: none; } }
+
+/* زر النسخ الاحتياطي في النافبار */
+.nav-tool {
+  order: 1;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  margin-inline-start: 8px;
+  color: var(--primary);
+  background: #faf6f0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  transition: background 0.15s, color 0.15s;
+}
+.nav-tool:hover { background: #fff1e0; }
+.nav-tool.active { color: #fff; background: var(--gradient); border-color: transparent; }

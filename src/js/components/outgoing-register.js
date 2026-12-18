@@ -3,7 +3,7 @@ import { fileIcon, fileType, formatSize } from '../file-icons.js';
 import { alertDialog, confirmDialog } from './modal.js';
 import { attachDatePicker, datePickerHtml, toIso } from './date-picker.js';
 import { getFiscalYear } from '../fiscal-year.js';
-import { esc, formatMoney, takePendingEdit } from '../utils.js';
+import { errMsg, esc, formatMoney, takePendingEdit } from '../utils.js';
 
 
 const MAX_ROWS = 100;     // أقصى عدد سجلات في الجدول
@@ -294,7 +294,9 @@ export function createOutgoingRegister({ collection, prefix, title, iconName, to
       return notify(`الرقم ${number} مستخدم مسبقاً في سجل آخر. اختر رقماً مختلفاً.`, 'error');
     }
 
-    const saved = await window.api.records.save(collection, {
+    let saved;
+    try {
+      saved = await window.api.records.save(collection, {
       ...(form.id ? { id: form.id } : {}),
       number,
       date: f.date.value,
@@ -302,7 +304,10 @@ export function createOutgoingRegister({ collection, prefix, title, iconName, to
       subject: f.subject.value.trim(),
       ...Object.fromEntries(extraNames.map((n) => [n, rawValue(f[n])])),
       attachments: form.attachments,
-    });
+      });
+    } catch (err) {
+      return notify(errMsg(err), 'error');
+    }
 
     // حذف الملفات التي أزالها المستخدم فعلياً بعد الحفظ فقط
     for (const s of form.removed) await window.api.files.remove(s).catch(() => {});
@@ -441,7 +446,8 @@ export function createOutgoingRegister({ collection, prefix, title, iconName, to
     datePicker = attachDatePicker(el.querySelector('.date-field'), (iso) => (form.date = iso));
     window.addEventListener('fiscalyearchange', onFiscalYearChange);
     // نعرض ونرقّم سجلات السنة المالية المختارة فقط (حسب سنة تاريخ السجل)
-    records = (await window.api.records.list(collection)).filter(inFiscalYear);
+    // قاعدة البيانات تُرجع سجلات السنة المالية المختارة فقط
+    records = await window.api.records.list(collection, { year: getFiscalYear() });
     form = emptyForm();
     fillForm();
 

@@ -10,13 +10,12 @@ const dash = '<span class="muted">—</span>';
 /**
  * صفحة تقرير لسجل صادر: فلتر التاريخ من/إلى + جدول السجلات + إجراءات (عرض، تعديل، حذف).
  */
-export function createOutgoingReport({ collection, registerPath, title, registerTitle, iconName, tone, extraFields = [] }) {
+export function createOutgoingReport({ collection, prefix, registerPath, title, registerTitle, iconName, tone, extraFields = [] }) {
   let root = null;
-  let all = []; // سجلات السنة المالية المختارة
+  let all = []; // نتائج آخر بحث (من قاعدة البيانات)
   let range = { from: '', to: '' };
+  let sortDir = 'asc'; // ترتيب حسب رقم التقرير: asc تصاعدي، desc تنازلي
   let pickers = [];
-
-  const inFiscalYear = (r) => String(r.date || '').slice(0, 4) === String(getFiscalYear());
 
   function render() {
     return `
@@ -33,6 +32,13 @@ export function createOutgoingReport({ collection, registerPath, title, register
         <div class="filter-fields">
           <div class="field"><span>من تاريخ</span><div data-picker="from">${datePickerHtml('from')}</div></div>
           <div class="field"><span>إلى تاريخ</span><div data-picker="to">${datePickerHtml('to')}</div></div>
+          <div class="field">
+            <span>رقم التقرير (اختياري)</span>
+            <div class="prefix-input">
+              <span class="prefix">${prefix}</span>
+              <input id="search-num" type="text" inputmode="numeric" dir="ltr" maxlength="7" autocomplete="off" />
+            </div>
+          </div>
           <button type="button" class="btn btn-primary" id="btn-search">${icon('search', 18)} بحث</button>
         </div>
       </div>
@@ -40,6 +46,11 @@ export function createOutgoingReport({ collection, registerPath, title, register
       <section class="card table-card">
         <div class="form-head">
           <h2>النتائج <span class="fy-badge">${getFiscalYear()}</span> <span class="count" id="rep-count"></span></h2>
+          <div class="sort-toggle" role="group" aria-label="ترتيب حسب رقم التقرير">
+            <span>الترتيب حسب رقم التقرير:</span>
+            <button type="button" data-sort="asc" class="active">${icon('sortAsc', 16)} تصاعدي</button>
+            <button type="button" data-sort="desc">${icon('sortDesc', 16)} تنازلي</button>
+          </div>
         </div>
         <div class="rep-body">
           <div id="rep-table"></div>
@@ -52,10 +63,18 @@ export function createOutgoingReport({ collection, registerPath, title, register
     `;
   }
 
+  const numOf = (n) => Number(/(\d+)\s*$/.exec(String(n || ''))?.[1] ?? 0);
+
+  // ترتيب النتائج حسب رقم التقرير
   function filtered() {
-    return all
-      .filter((r) => (!range.from || r.date >= range.from) && (!range.to || r.date <= range.to))
-      .sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.createdAt || '').localeCompare(b.createdAt || ''));
+    const dir = sortDir === 'asc' ? 1 : -1;
+    return [...all].sort((a, b) => (numOf(a.number) - numOf(b.number)) * dir || (a.date || '').localeCompare(b.date || ''));
+  }
+
+  function setSort(dir) {
+    sortDir = dir;
+    root.querySelectorAll('.sort-toggle [data-sort]').forEach((b) => b.classList.toggle('active', b.dataset.sort === dir));
+    renderTable();
   }
 
   function renderTable() {
@@ -68,14 +87,14 @@ export function createOutgoingReport({ collection, registerPath, title, register
       return;
     }
     if (!rows.length) {
-      box.innerHTML = `<p class="file-empty">لا توجد سجلات في هذه الفترة.</p>`;
+      box.innerHTML = `<p class="file-empty">لا توجد سجلات مطابقة للبحث.</p>`;
       return;
     }
 
     box.innerHTML = `
       <div class="table-scroll report-scroll">
         <table class="table">
-          <thead><tr><th class="cell-idx">ت</th><th>اسم الجهة</th><th>رقم الكتاب</th><th>تاريخ الكتاب</th><th>الموضوع</th><th>إجراءات</th></tr></thead>
+          <thead><tr><th class="cell-idx">ت</th><th>اسم الجهة</th><th class="th-sort" data-sort-toggle title="تغيير الترتيب">رقم الكتاب ${icon(sortDir === 'asc' ? 'sortAsc' : 'sortDesc', 14)}</th><th>تاريخ الكتاب</th><th>الموضوع</th><th>إجراءات</th></tr></thead>
           <tbody>
             ${rows
               .map(
@@ -191,7 +210,7 @@ export function createOutgoingReport({ collection, registerPath, title, register
       });
       if (!ok) return;
       await window.api.records.remove(collection, rec.id);
-      all = all.filter((r) => r !== rec);
+      all = all.filter((r) => r !== rec); // بدون إعادة تحميل كل البيانات
       renderTable();
       alertDialog({ title: 'تمت العملية بنجاح', message: `تم حذف السجل ${rec.number}.` });
     }
@@ -231,10 +250,18 @@ export function createOutgoingReport({ collection, registerPath, title, register
     }
   }
 
+  // البحث في قاعدة البيانات مباشرة: السنة المالية + الفترة + رقم التقرير
+  async function query() {
+    const num = root.querySelector('#search-num').value.trim();
+    all = await window.api.records.list(collection, { year: getFiscalYear(), from: range.from, to: range.to, num: num || undefined });
+  }
+
   function search() {
     if (searching) return;
     return withLoader(async () => {
       range = { ...pending };
+      if (range.from && range.to && range.from > range.to) all = [];
+      else await query();
       renderTable();
     });
   }
@@ -251,15 +278,23 @@ export function createOutgoingReport({ collection, registerPath, title, register
       })
     );
     el.querySelector('#btn-search').addEventListener('click', search);
+    const numInput = el.querySelector('#search-num');
+    numInput.addEventListener('input', () => {
+      numInput.value = numInput.value.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '');
+    });
+    numInput.addEventListener('keydown', (e) => e.key === 'Enter' && search());
+    el.querySelector('.sort-toggle').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-sort]');
+      if (b) setSort(b.dataset.sort);
+    });
+    el.querySelector('#rep-table').addEventListener('click', (e) => {
+      if (e.target.closest('[data-sort-toggle]')) setSort(sortDir === 'asc' ? 'desc' : 'asc');
+    });
     el.querySelector('#rep-table').addEventListener('click', onAction);
 
     // الافتراضي: السنة المالية كاملة، مع اللودر أثناء تحميل السجلات
     setPickers(toIso(getFiscalYear(), 0, 1), toIso(getFiscalYear(), 11, 31));
-    await withLoader(async () => {
-      all = (await window.api.records.list(collection)).filter(inFiscalYear);
-      range = { ...pending };
-      renderTable();
-    });
+    await search();
   }
 
   return {

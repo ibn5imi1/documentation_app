@@ -3,6 +3,7 @@ import { financialFields } from './financial-fields.js';
 
 export default createOutgoingReport({
   collection: 'outgoing-research',
+  prefix: 'ت م',
   registerPath: '/outgoing/research', // صفحة السجل التي يُفتح فيها التعديل
   title: 'سجل الصادر تقارير البيانات المرحلية',
   registerTitle: 'تقارير بيانات مرحلية',

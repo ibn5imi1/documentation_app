@@ -102,4 +102,7 @@ export function initFiscalYearPicker(root) {
   }
 
   refreshValue();
+
+  // إضافة السنوات الموجودة في قاعدة البيانات (مثلاً بعد استيراد نسخة احتياطية)
+  window.api?.records?.years?.().then((ys) => ys.forEach((y) => addFiscalYear(y)));
 }

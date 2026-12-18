@@ -6,6 +6,7 @@ import incoming from './pages/incoming.js';
 import attendance from './pages/attendance.js';
 import reports, { reportPages } from './pages/reports.js';
 import outgoing from './pages/outgoing.js';
+import backup from './pages/backup.js';
 import { placeholderPage } from './pages/placeholder.js';
 import reportOutgoingFinancial from './pages/report-outgoing-financial.js';
 import reportOutgoingResearch from './pages/report-outgoing-research.js';
@@ -21,6 +22,7 @@ const routes = {
   '/incoming': incoming,
   '/attendance': attendance,
   '/reports': reports,
+  '/backup': backup,
   // صفحات التقارير الست (مؤقتة حتى يُحدَّد محتواها)
   ...Object.fromEntries(
     reportPages.map((p) => [p.path, placeholderPage({ title: p.label, breadcrumb: 'التقارير', iconName: p.icon, tone: p.tone })])
@@ -37,7 +39,7 @@ function currentPath() {
 
 function updateActiveLinks(path) {
   // الرابط يبقى مميزاً في صفحته وكل صفحاته الفرعية (مثل /outgoing/financial)
-  document.querySelectorAll('.navbar .nav-link').forEach((link) => {
+  document.querySelectorAll('.navbar .nav-link, .navbar .nav-tool').forEach((link) => {
     const href = link.getAttribute('href')?.replace(/^#/, '');
     link.classList.toggle('active', !!href && (path === href || path.startsWith(href + '/')));
   });

@@ -3,9 +3,15 @@ const { contextBridge, ipcRenderer } = require('electron');
 // الوظائف المتاحة للواجهة عبر window.api
 contextBridge.exposeInMainWorld('api', {
   records: {
-    list: (collection) => ipcRenderer.invoke('records:list', collection),
+    // filters: { year, from, to, num }
+    list: (collection, filters) => ipcRenderer.invoke('records:list', collection, filters),
+    years: () => ipcRenderer.invoke('records:years'),
     save: (collection, record) => ipcRenderer.invoke('records:save', collection, record),
     remove: (collection, id) => ipcRenderer.invoke('records:delete', collection, id),
+  },
+  backup: {
+    export: () => ipcRenderer.invoke('backup:export'),
+    import: (mode) => ipcRenderer.invoke('backup:import', mode), // 'merge' | 'replace'
   },
   win: {
     minimize: () => ipcRenderer.send('window:minimize'),
