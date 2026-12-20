@@ -12,6 +12,14 @@ function parse(iso) {
   return m ? { y: +m[1], m: +m[2] - 1, d: +m[3] } : null;
 }
 
+// تاريخ رقمي للجداول: سنة/شهر/يوم ← "2026/12/20"
+export function formatDateNum(iso) {
+  const p = parse(iso);
+  return p ? `${p.y}/${pad(p.m + 1)}/${pad(p.d)}` : '';
+}
+// نفس التاريخ داخل HTML باتجاه ثابت من اليسار لليمين حتى لا ينقلب ترتيبه في الصفحة العربية
+export const dateNumHtml = (iso) => (formatDateNum(iso) ? `<span class="date-num" dir="ltr">${formatDateNum(iso)}</span>` : '');
+
 // "الثلاثاء 15 كانون الأول 2026"
 export function formatDateLong(iso) {
   const p = parse(iso);

@@ -467,3 +467,11 @@ input[type='number'] { appearance: textfield; }
 .form-head .table-tools { margin-inline-start: auto; }
 /* رسائل التنبيه فوق مصمم الطباعة */
 .pd-overlay ~ .modal-overlay { z-index: 10001; }
+
+/* عدد المرفقات في جداول التقارير */
+.cell-att { text-align: center; white-space: nowrap; }
+.att-count { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; background: #fff1e0; color: #c2560a; font-weight: 700; font-size: 0.85rem; }
+.cell-date { white-space: normal !important; min-width: 120px; max-width: 150px; line-height: 1.6; }
+.cell-long-sm { white-space: pre-wrap !important; min-width: 200px; max-width: 320px; line-height: 1.7; }
+.cell-wrap-sm { white-space: pre-wrap !important; min-width: 110px; max-width: 200px; line-height: 1.7; }
+.date-num { unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums; }

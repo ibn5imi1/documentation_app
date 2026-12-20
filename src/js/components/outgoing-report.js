@@ -1,7 +1,7 @@
 import { icon } from '../icons.js';
 import { fileIcon, fileType, formatSize } from '../file-icons.js';
 import { alertDialog, confirmDialog, openPanel } from './modal.js';
-import { attachDatePicker, datePickerHtml, formatDateLong, toIso } from './date-picker.js';
+import { attachDatePicker, datePickerHtml, dateNumHtml, formatDateLong, formatDateNum, toIso } from './date-picker.js';
 import { getFiscalYear } from '../fiscal-year.js';
 import { esc, formatMoney, requestEdit } from '../utils.js';
 import { bindTableTools, tableToolsHtml } from '../print/table-tools.js';
@@ -12,7 +12,46 @@ const dash = '<span class="muted">—</span>';
 /**
  * صفحة تقرير لسجل صادر: فلتر التاريخ من/إلى + جدول السجلات + إجراءات (عرض، تعديل، حذف).
  */
-export function createOutgoingReport({ collection, prefix, registerPath, title, registerTitle, iconName, tone, extraFields = [] }) {
+export function createOutgoingReport({
+  collection,
+  prefix = '', // بدون بادئة: أرقام فقط (مثل رقم الوارد)
+  registerPath,
+  title,
+  registerTitle,
+  iconName,
+  tone,
+  extraFields = [],
+  numberLabel = 'رقم التقرير', // اسم الرقم في البحث والترتيب
+  categories = ATTACHMENT_CATEGORIES,
+  columns, // أعمدة الجدول (اختياري) — الافتراضي أعمدة الصادر
+  viewFields, // حقول نافذة العرض الكامل (اختياري)
+}) {
+  const sortIcon = () => icon(sortDir === 'asc' ? 'sortAsc' : 'sortDesc', 14);
+  const attCount = (r) => r.attachments?.length || 0;
+  // عمود: label، html(r) للجدول، text(r) للتصدير والطباعة، w عرضه في Excel، sort = عمود الرقم
+  const cols = columns ?? [
+    { label: 'اسم الجهة', html: (r) => esc(r.entity) || dash, text: (r) => r.entity, cls: 'cell-wrap', w: 30 },
+    { label: 'رقم الكتاب', html: (r) => `<span class="pill">${esc(r.number)}</span>`, text: (r) => r.number, sort: true, w: 14 },
+    { label: 'تاريخ الكتاب', html: (r) => dateNumHtml(r.date) || dash, text: (r) => formatDateNum(r.date), w: 13 },
+    { label: 'الموضوع', html: (r) => esc(r.subject) || dash, text: (r) => r.subject, cls: 'cell-long', w: 60 },
+  ];
+  // عمود المرفقات (عدد المرفقات) في كل التقارير
+  const allCols = [
+    ...cols,
+    {
+      label: 'المرفقات',
+      html: (r) => (attCount(r) ? `<span class="att-count">${icon('paperclip', 14)} ${attCount(r)}</span>` : dash),
+      text: (r) => attCount(r),
+      cls: 'cell-att',
+      w: 10,
+    },
+  ];
+  const view = viewFields ?? [
+    { label: 'رقم الكتاب', html: (r) => `<span class="pill">${esc(r.number)}</span>` },
+    { label: 'تاريخ الكتاب', html: (r) => esc(formatDateLong(r.date)) },
+    { label: 'اسم الجهة', html: (r) => esc(r.entity), cls: 'wide' },
+    { label: 'الموضوع', html: (r) => esc(r.subject), cls: 'full pre' },
+  ];
   let root = null;
   let all = []; // نتائج آخر بحث (من قاعدة البيانات)
   let range = { from: '', to: '' };
@@ -35,11 +74,15 @@ export function createOutgoingReport({ collection, prefix, registerPath, title, 
           <div class="field"><span>من تاريخ</span><div data-picker="from">${datePickerHtml('from')}</div></div>
           <div class="field"><span>إلى تاريخ</span><div data-picker="to">${datePickerHtml('to')}</div></div>
           <div class="field">
-            <span>رقم التقرير (اختياري)</span>
-            <div class="prefix-input">
+            <span>${numberLabel} (اختياري)</span>
+            ${
+              prefix
+                ? `<div class="prefix-input">
               <span class="prefix">${prefix}</span>
               <input id="search-num" type="text" inputmode="numeric" dir="ltr" maxlength="7" autocomplete="off" />
-            </div>
+            </div>`
+                : `<input id="search-num" type="text" inputmode="numeric" dir="ltr" class="num-input" maxlength="7" autocomplete="off" />`
+            }
           </div>
           <button type="button" class="btn btn-primary" id="btn-search">${icon('search', 18)} بحث</button>
         </div>
@@ -48,8 +91,8 @@ export function createOutgoingReport({ collection, prefix, registerPath, title, 
       <section class="card table-card">
         <div class="form-head">
           <h2>النتائج <span class="fy-badge">${getFiscalYear()}</span> <span class="count" id="rep-count"></span></h2>
-          <div class="sort-toggle" role="group" aria-label="ترتيب حسب رقم التقرير">
-            <span>الترتيب حسب رقم التقرير:</span>
+          <div class="sort-toggle" role="group" aria-label="ترتيب حسب ${numberLabel}">
+            <span>الترتيب حسب ${numberLabel}:</span>
             <button type="button" data-sort="asc" class="active">${icon('sortAsc', 16)} تصاعدي</button>
             <button type="button" data-sort="desc">${icon('sortDesc', 16)} تنازلي</button>
           </div>
@@ -97,17 +140,16 @@ export function createOutgoingReport({ collection, prefix, registerPath, title, 
     box.innerHTML = `
       <div class="table-scroll report-scroll">
         <table class="table">
-          <thead><tr><th class="cell-idx">ت</th><th>اسم الجهة</th><th class="th-sort" data-sort-toggle title="تغيير الترتيب">رقم الكتاب ${icon(sortDir === 'asc' ? 'sortAsc' : 'sortDesc', 14)}</th><th>تاريخ الكتاب</th><th>الموضوع</th><th>إجراءات</th></tr></thead>
+          <thead><tr><th class="cell-idx">ت</th>${allCols
+            .map((c) => (c.sort ? `<th class="th-sort" data-sort-toggle title="تغيير الترتيب">${c.label} ${sortIcon()}</th>` : `<th>${c.label}</th>`))
+            .join('')}<th>إجراءات</th></tr></thead>
           <tbody>
             ${rows
               .map(
                 (r, i) => `
               <tr data-id="${r.id}">
                 <td class="cell-idx">${i + 1}</td>
-                <td class="cell-wrap">${esc(r.entity) || dash}</td>
-                <td><span class="pill">${esc(r.number)}</span></td>
-                <td>${esc(formatDateLong(r.date)) || dash}</td>
-                <td class="cell-long">${esc(r.subject) || dash}</td>
+                ${allCols.map((c) => `<td class="${c.cls || ''}">${c.html(r)}</td>`).join('')}
                 <td class="row-actions">
                   <button type="button" class="icon-btn view" data-act="view" title="عرض كامل">${icon('eye', 18)}</button>
                   <button type="button" class="icon-btn" data-act="edit" title="تعديل">${icon('edit', 18)}</button>
@@ -148,7 +190,7 @@ export function createOutgoingReport({ collection, prefix, registerPath, title, 
             </div>
           </li>`;
     // المرفقات في قسمين: مرفقات التقرير ومرفقات أخرى
-    const filesHtml = ATTACHMENT_CATEGORIES.map((c) => {
+    const filesHtml = categories.map((c) => {
       const list = files.filter((f) => categoryOf(f) === c.key);
       return `
         <h4 class="view-sub">${icon(c.icon, 16)} ${c.label} <span class="count">(${list.length})</span></h4>
@@ -161,10 +203,7 @@ export function createOutgoingReport({ collection, prefix, registerPath, title, 
       bodyHtml: `
         <p class="view-note">${icon('eye', 14)} عرض فقط، لا يمكن التعديل من هنا.</p>
         <div class="view-grid">
-          ${item('رقم الكتاب', `<span class="pill">${esc(r.number)}</span>`)}
-          ${item('تاريخ الكتاب', esc(formatDateLong(r.date)))}
-          ${item('اسم الجهة', esc(r.entity), 'wide')}
-          ${item('الموضوع', esc(r.subject), 'full pre')}
+          ${view.map((v) => item(v.label, v.html(r), v.cls || '')).join('')}
           ${extras}
         </div>
         ${filesHtml}`,
@@ -279,9 +318,9 @@ export function createOutgoingReport({ collection, prefix, registerPath, title, 
       title: `${title} - السنة المالية ${getFiscalYear()}`,
       sheetName: title,
       notes,
-      head: ['ت', 'اسم الجهة', 'رقم الكتاب', 'تاريخ الكتاب', 'الموضوع'],
-      widths: [6, 30, 14, 26, 60],
-      rows: rows.map((r, i) => [i + 1, r.entity, r.number, formatDateLong(r.date), r.subject]),
+      head: ['ت', ...allCols.map((c) => c.label)],
+      widths: [6, ...allCols.map((c) => c.w || 16)],
+      rows: rows.map((r, i) => [i + 1, ...allCols.map((c) => c.text(r) ?? '')]),
     };
   }
 

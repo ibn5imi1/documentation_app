@@ -2,7 +2,7 @@ import { icon } from '../icons.js';
 import { fileIcon, fileType, formatSize } from '../file-icons.js';
 import { alertDialog, confirmDialog, promptDialog } from './modal.js';
 import { ATTACHMENT_CATEGORIES, categoryOf, cleanFileName } from '../attachment-types.js';
-import { attachDatePicker, datePickerHtml, toIso } from './date-picker.js';
+import { attachDatePicker, dateNumHtml, datePickerHtml, formatDateNum, toIso } from './date-picker.js';
 import { getFiscalYear } from '../fiscal-year.js';
 import { errMsg, esc, formatMoney, takePendingEdit } from '../utils.js';
 import { bindTableTools, tableToolsHtml } from '../print/table-tools.js';
@@ -195,6 +195,7 @@ export function createOutgoingRegister({
   // عرض قيمة حقل في الجدول (الأرقام المالية بفواصل الآلاف)
   function displayValue(x, v) {
     if (!v) return '<span class="muted">—</span>';
+    if (x.type === 'date') return dateNumHtml(v);
     return esc(x.format === 'money' ? formatMoney(v) : v);
   }
 
@@ -264,7 +265,7 @@ export function createOutgoingRegister({
               (r) => `
             <tr data-id="${r.id}" class="${form.id === r.id ? 'is-editing' : ''}">
               <td><span class="pill">${esc(r.number)}</span></td>
-              <td>${esc(r.date)}</td>
+              <td>${dateNumHtml(r.date) || '<span class="muted">—</span>'}</td>
               ${leadCols.map((x) => `<td class="${x.type === 'date' ? '' : 'cell-wrap'}">${displayValue(x, r[x.name])}</td>`).join('')}
               <td class="cell-wrap">${esc(r.entity) || '<span class="muted">—</span>'}</td>
               <td class="cell-long">${esc(r.subject) || '<span class="muted">—</span>'}</td>
@@ -491,8 +492,8 @@ export function createOutgoingRegister({
   function exportData() {
     const cols = [
       { label: numberLabel, get: (r) => r.number, w: 12 },
-      { label: dateLabel, get: (r) => r.date, w: 13 },
-      ...leadFields.filter((x) => x.type !== 'textarea').map((x) => ({ label: x.label, get: (r) => r[x.name], w: 14 })),
+      { label: dateLabel, get: (r) => formatDateNum(r.date), w: 13 },
+      ...leadFields.filter((x) => x.type !== 'textarea').map((x) => ({ label: x.label, get: (r) => (x.type === 'date' ? formatDateNum(r[x.name]) : r[x.name]), w: 14 })),
       { label: entityLabel, get: (r) => r.entity, w: 28 },
       { label: 'الموضوع', get: (r) => r.subject, w: 50 },
       ...extraFields.filter((x) => x.type !== 'textarea').map((x) => ({ label: x.label, get: (r) => (x.format === 'money' ? formatMoney(r[x.name]) : r[x.name]), w: 16 })),

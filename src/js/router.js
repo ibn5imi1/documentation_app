@@ -13,6 +13,7 @@ import { placeholderPage } from './pages/placeholder.js';
 import reportOutgoingFinancial from './pages/report-outgoing-financial.js';
 import reportOutgoingResearch from './pages/report-outgoing-research.js';
 import reportOutgoingBooks from './pages/report-outgoing-books.js';
+import reportIncoming from './pages/report-incoming.js';
 
 // كل مسار يقابله صفحة. لإضافة صفحة جديدة: أنشئ ملفاً في pages/ وأضفه هنا.
 const routes = {
@@ -35,6 +36,7 @@ const routes = {
   '/reports/outgoing-financial': reportOutgoingFinancial,
   '/reports/outgoing-research': reportOutgoingResearch,
   '/reports/outgoing-books': reportOutgoingBooks,
+  '/reports/incoming': reportIncoming,
 };
 
 function currentPath() {
