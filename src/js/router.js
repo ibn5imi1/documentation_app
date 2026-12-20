@@ -4,6 +4,8 @@ import outgoingResearch from './pages/outgoing-research.js';
 import outgoingBooks from './pages/outgoing-books.js';
 import incoming from './pages/incoming.js';
 import attendance from './pages/attendance.js';
+import attendanceEmployees from './pages/attendance-employees.js';
+import attendanceDaily from './pages/attendance-daily.js';
 import reports, { reportPages } from './pages/reports.js';
 import outgoing from './pages/outgoing.js';
 import backup from './pages/backup.js';
@@ -21,6 +23,8 @@ const routes = {
   '/outgoing/books': outgoingBooks,
   '/incoming': incoming,
   '/attendance': attendance,
+  '/attendance/employees': attendanceEmployees,
+  '/attendance/daily': attendanceDaily,
   '/reports': reports,
   '/backup': backup,
   // صفحات التقارير الست (مؤقتة حتى يُحدَّد محتواها)

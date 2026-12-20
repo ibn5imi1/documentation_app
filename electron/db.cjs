@@ -31,7 +31,38 @@ const SCHEMA = `
   );
   CREATE INDEX IF NOT EXISTS idx_records_year_date ON records (collection, year, date);
   CREATE INDEX IF NOT EXISTS idx_records_year_num  ON records (collection, year, num);
+
+  -- سجل الحضور: الموظفون + حالة كل موظف في كل يوم
+  CREATE TABLE IF NOT EXISTS employees (
+    id          TEXT PRIMARY KEY,
+    name        TEXT NOT NULL,
+    position    TEXT,
+    photo       TEXT,
+    created_at  TEXT,
+    updated_at  TEXT
+  );
+  CREATE TABLE IF NOT EXISTS attendance (
+    date        TEXT NOT NULL,
+    employee_id TEXT NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+    status      TEXT NOT NULL,
+    PRIMARY KEY (date, employee_id)
+  );
 `;
+
+const ATTENDANCE_STATUSES = new Set(['present', 'absent', 'leave']);
+const isIsoDate = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
+
+const toEmployee = (row) => ({
+  id: row.id,
+  name: row.name,
+  position: row.position || '',
+  photo: row.photo || null,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+});
+
+// هل الجدول موجود في قاعدة بيانات (النسخ الاحتياطية القديمة لا تحتوي جداول الحضور)
+const hasTable = (db, name) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
 
 function openDb(file) {
   const db = new DatabaseSync(file);
@@ -169,7 +200,97 @@ function createStore(dataDir) {
       for (const row of db.prepare('SELECT attachments FROM records').all()) {
         for (const a of JSON.parse(row.attachments || '[]')) set.add(a.stored);
       }
+      for (const row of db.prepare('SELECT photo FROM employees WHERE photo IS NOT NULL').all()) set.add(row.photo);
       return set;
+    },
+
+    // ===== الموظفون =====
+    employees() {
+      return db.prepare('SELECT * FROM employees ORDER BY created_at').all().map(toEmployee);
+    },
+
+    getEmployee(id) {
+      const row = db.prepare('SELECT * FROM employees WHERE id = ?').get(id);
+      return row ? toEmployee(row) : null;
+    },
+
+    saveEmployee(emp) {
+      const name = String(emp?.name || '').trim();
+      if (!name) throw new Error('اسم الموظف مطلوب');
+      const now = new Date().toISOString();
+      const existing = emp.id ? this.getEmployee(emp.id) : null;
+      const saved = {
+        id: existing?.id || crypto.randomUUID(),
+        name,
+        position: String(emp.position || '').trim(),
+        photo: emp.photo || null,
+        createdAt: existing?.createdAt || now,
+        updatedAt: now,
+      };
+      db.prepare(
+        `INSERT INTO employees (id, name, position, photo, created_at, updated_at)
+         VALUES (:id, :name, :position, :photo, :created_at, :updated_at)
+         ON CONFLICT(id) DO UPDATE SET name = excluded.name, position = excluded.position,
+           photo = excluded.photo, updated_at = excluded.updated_at`
+      ).run({ id: saved.id, name, position: saved.position, photo: saved.photo, created_at: saved.createdAt, updated_at: now });
+      return { saved, oldPhoto: existing?.photo && existing.photo !== saved.photo ? existing.photo : null };
+    },
+
+    /** حذف موظف مع كل سجلات حضوره، ويُرجع الموظف المحذوف (لحذف صورته) */
+    removeEmployee(id) {
+      const emp = this.getEmployee(id);
+      db.prepare('DELETE FROM employees WHERE id = ?').run(id);
+      return emp;
+    },
+
+    // ===== الحضور =====
+    /** حالات الحضور ليوم معيّن: { employeeId: status } */
+    attendanceDay(date) {
+      if (!isIsoDate(date)) throw new Error('تاريخ غير صالح');
+      const map = {};
+      for (const row of db.prepare('SELECT employee_id, status FROM attendance WHERE date = ?').all(date)) map[row.employee_id] = row.status;
+      return map;
+    },
+
+    /** كل حالات الحضور في شهر (month من 1 إلى 12) */
+    attendanceMonth(year, month) {
+      const prefix = `${Number(year)}-${String(Number(month)).padStart(2, '0')}-`;
+      return db
+        .prepare('SELECT date, employee_id AS employeeId, status FROM attendance WHERE date >= ? AND date <= ?')
+        .all(prefix + '01', prefix + '31');
+    },
+
+    /** تعيين حالة موظف في يوم (status = null يمسح الحالة) */
+    setAttendance(date, employeeId, status) {
+      if (!isIsoDate(date)) throw new Error('تاريخ غير صالح');
+      if (status == null) {
+        db.prepare('DELETE FROM attendance WHERE date = ? AND employee_id = ?').run(date, employeeId);
+      } else {
+        if (!ATTENDANCE_STATUSES.has(status)) throw new Error('حالة غير صالحة');
+        db.prepare(
+          'INSERT INTO attendance (date, employee_id, status) VALUES (?, ?, ?) ON CONFLICT(date, employee_id) DO UPDATE SET status = excluded.status'
+        ).run(date, employeeId, status);
+      }
+      return true;
+    },
+
+    /** كل الموظفين حاضرون في كل أيام الشهر (month من 1 إلى 12) */
+    fillMonth(year, month) {
+      const y = Number(year);
+      const m = Number(month);
+      if (!Number.isInteger(y) || !Number.isInteger(m) || m < 1 || m > 12) throw new Error('شهر غير صالح');
+      const days = new Date(y, m, 0).getDate();
+      const ids = db.prepare('SELECT id FROM employees').all().map((r) => r.id);
+      const stmt = db.prepare(
+        "INSERT INTO attendance (date, employee_id, status) VALUES (?, ?, 'present') ON CONFLICT(date, employee_id) DO UPDATE SET status = 'present'"
+      );
+      transaction(db, () => {
+        for (let d = 1; d <= days; d++) {
+          const date = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          for (const id of ids) stmt.run(date, id);
+        }
+      });
+      return { days, employees: ids.length };
     },
 
     // ===== النسخ الاحتياطي =====
@@ -187,8 +308,12 @@ function createStore(dataDir) {
     importFrom(sourceFile, mode) {
       const src = new DatabaseSync(sourceFile, { readOnly: true });
       let rows;
+      let emps = [];
+      let att = [];
       try {
         rows = src.prepare('SELECT * FROM records').all();
+        if (hasTable(src, 'employees')) emps = src.prepare('SELECT * FROM employees').all();
+        if (hasTable(src, 'attendance')) att = src.prepare('SELECT * FROM attendance').all();
       } finally {
         src.close();
       }
@@ -200,7 +325,7 @@ function createStore(dataDir) {
       const files = [];
 
       transaction(db, () => {
-        if (mode === 'replace') db.exec('DELETE FROM records');
+        if (mode === 'replace') db.exec('DELETE FROM records; DELETE FROM attendance; DELETE FROM employees;');
         for (const row of rows) {
           if (mode === 'merge' && (exists.get(row.id) || dup.get(row.collection, row.number, row.year))) {
             skipped++;
@@ -211,6 +336,20 @@ function createStore(dataDir) {
           for (const a of JSON.parse(row.attachments || '[]')) files.push(a.stored);
           added++;
         }
+
+        // الموظفون والحضور: الدمج يضيف الجديد فقط ولا يغيّر الموجود
+        const empExists = db.prepare('SELECT 1 FROM employees WHERE id = ?');
+        const empIns = db.prepare(
+          'INSERT INTO employees (id, name, position, photo, created_at, updated_at) VALUES (:id, :name, :position, :photo, :created_at, :updated_at)'
+        );
+        for (const e of emps) {
+          if (empExists.get(e.id)) { skipped++; continue; }
+          empIns.run({ id: e.id, name: e.name, position: e.position, photo: e.photo, created_at: e.created_at, updated_at: e.updated_at });
+          if (e.photo) files.push(e.photo);
+          added++;
+        }
+        const attIns = db.prepare('INSERT OR IGNORE INTO attendance (date, employee_id, status) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM employees WHERE id = ?)');
+        for (const a of att) attIns.run(a.date, a.employee_id, a.status, a.employee_id);
       });
       return { added, skipped, files };
     },

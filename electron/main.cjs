@@ -40,6 +40,8 @@ async function createBackup(parentDir, label = 'نسخة-احتياطية') {
   return folder;
 }
 
+const IMAGE_EXTS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'];
+
 const winOf = (e) => BrowserWindow.fromWebContents(e.sender);
 
 function registerIpc() {
@@ -63,6 +65,23 @@ function registerIpc() {
     }
     return true;
   });
+
+  // ===== الموظفون والحضور =====
+  ipcMain.handle('employees:list', () => store.employees());
+  ipcMain.handle('employees:save', async (_e, emp) => {
+    const { saved, oldPhoto } = store.saveEmployee(emp);
+    if (oldPhoto) await fs.rm(storedPath(oldPhoto), { force: true }); // الصورة القديمة بعد استبدالها
+    return saved;
+  });
+  ipcMain.handle('employees:delete', async (_e, id) => {
+    const emp = store.removeEmployee(id);
+    if (emp?.photo) await fs.rm(storedPath(emp.photo), { force: true });
+    return true;
+  });
+  ipcMain.handle('attendance:day', (_e, date) => store.attendanceDay(date));
+  ipcMain.handle('attendance:month', (_e, year, month) => store.attendanceMonth(year, month));
+  ipcMain.handle('attendance:set', (_e, date, employeeId, status) => store.setAttendance(date, employeeId, status));
+  ipcMain.handle('attendance:fill-month', (_e, year, month) => store.fillMonth(year, month));
 
   // ===== النسخ الاحتياطي =====
   ipcMain.handle('backup:export', async (e) => {
@@ -116,11 +135,12 @@ function registerIpc() {
   });
 
   // اختيار ملفات ونسخها إلى مجلد المرفقات
-  ipcMain.handle('files:add', async (e) => {
+  ipcMain.handle('files:add', async (e, opts = {}) => {
     const win = BrowserWindow.fromWebContents(e.sender);
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
-      title: 'اختر الملفات',
-      properties: ['openFile', 'multiSelections'],
+      title: opts.multiple === false ? 'اختر الملف' : 'اختر الملفات',
+      properties: opts.multiple === false ? ['openFile'] : ['openFile', 'multiSelections'],
+      ...(opts.images ? { filters: [{ name: 'الصور', extensions: IMAGE_EXTS }] } : {}),
     });
     if (canceled) return [];
 
@@ -160,6 +180,28 @@ function registerIpc() {
     if (canceled || !filePath) return false;
     await fs.copyFile(storedPath(stored), filePath);
     return true;
+  });
+
+  // حفظ ملف Excel المُصدَّر في المكان الذي يختاره المستخدم
+  ipcMain.handle('files:save-excel', async (e, fileName, bytes) => {
+    const { canceled, filePath } = await dialog.showSaveDialog(winOf(e), {
+      title: 'حفظ ملف Excel',
+      defaultPath: path.join(app.getPath('documents'), path.basename(String(fileName))),
+      filters: [{ name: 'Excel', extensions: ['xlsx'] }],
+    });
+    if (canceled || !filePath) return null;
+    await fs.writeFile(filePath, Buffer.from(bytes));
+    return filePath;
+  });
+
+  // عرض صورة مخزنة (صورة الموظف) داخل الواجهة
+  ipcMain.handle('files:image', async (_e, stored) => {
+    const ext = path.extname(String(stored)).slice(1).toLowerCase();
+    if (!IMAGE_EXTS.includes(ext)) return null;
+    const file = storedPath(stored);
+    if (!fsSync.existsSync(file)) return null;
+    const mime = ext === 'jpg' ? 'jpeg' : ext;
+    return `data:image/${mime};base64,${(await fs.readFile(file)).toString('base64')}`;
   });
 
   ipcMain.handle('files:remove', async (_e, stored) => {

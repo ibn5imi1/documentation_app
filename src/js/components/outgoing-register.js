@@ -1,9 +1,11 @@
 import { icon } from '../icons.js';
 import { fileIcon, fileType, formatSize } from '../file-icons.js';
-import { alertDialog, confirmDialog } from './modal.js';
+import { alertDialog, confirmDialog, promptDialog } from './modal.js';
+import { ATTACHMENT_CATEGORIES, categoryOf, cleanFileName } from '../attachment-types.js';
 import { attachDatePicker, datePickerHtml, toIso } from './date-picker.js';
 import { getFiscalYear } from '../fiscal-year.js';
 import { errMsg, esc, formatMoney, takePendingEdit } from '../utils.js';
+import { bindTableTools, tableToolsHtml } from '../print/table-tools.js';
 
 
 const MAX_ROWS = 100;     // أقصى عدد سجلات في الجدول
@@ -53,8 +55,25 @@ function onNumberInput(e) {
  * صفحة سجل صادر كاملة: نموذج إدخال + مرفقات + جدول السجلات المحفوظة.
  * نفس التصميم يُستخدم للصفحات الثلاث، ويختلف فقط في الإعدادات.
  */
-export function createOutgoingRegister({ collection, prefix, title, iconName, tone, extraFields = [] }) {
-  const extraNames = extraFields.map((x) => x.name);
+export function createOutgoingRegister({
+  collection,
+  prefix = '', // بدون بادئة: أرقام فقط (مثل رقم الوارد)
+  title,
+  iconName,
+  tone,
+  breadcrumb = 'سجل الصادر',
+  numberLabel = 'رقم التقرير',
+  dateLabel = 'التاريخ',
+  entityLabel = 'اسم الجهة',
+  categories = ATTACHMENT_CATEGORIES, // أنواع المرفقات وأسماؤها
+  leadFields = [], // حقول تظهر قبل الرقم (مثل رقم الكتاب وتاريخه في الوارد)
+  extraFields = [],
+}) {
+  const allFields = [...leadFields, ...extraFields];
+  const extraNames = allFields.map((x) => x.name);
+  const dateFields = allFields.filter((x) => x.type === 'date');
+  let fieldPickers = [];
+  const fmtNumber = (n) => (prefix ? `${prefix} ${n}` : String(n));
 
   let records = [];
   let form = null; // حالة النموذج الحالي
@@ -64,6 +83,7 @@ export function createOutgoingRegister({ collection, prefix, title, iconName, to
   // استخراج الرقم من "ت م 12" ← 12
   function numOf(number) {
     const n = String(number || '').trim();
+    if (!prefix) return /^\d+$/.test(n) ? parseInt(n, 10) : NaN;
     if (!n.startsWith(prefix)) return NaN;
     return parseInt(n.slice(prefix.length).trim(), 10);
   }
@@ -72,13 +92,13 @@ export function createOutgoingRegister({ collection, prefix, title, iconName, to
   // وإن كان هذا الرقم مستخدماً نتخطاه إلى أول رقم غير مستخدم
   function nextNumber() {
     const withNum = records.filter((r) => Number.isFinite(numOf(r.number)));
-    if (!withNum.length) return `${prefix} 1`;
+    if (!withNum.length) return fmtNumber(1);
 
     const used = new Set(withNum.map((r) => numOf(r.number)));
     const last = withNum.reduce((a, b) => ((b.updatedAt || '') > (a.updatedAt || '') ? b : a));
     let next = numOf(last.number) + 1;
     while (used.has(next)) next++;
-    return `${prefix} ${next}`;
+    return fmtNumber(next);
   }
 
   function emptyForm() {
@@ -91,7 +111,7 @@ export function createOutgoingRegister({ collection, prefix, title, iconName, to
       <section class="page-header">
         <span class="dd-icon tone-${tone}">${icon(iconName, 26)}</span>
         <div>
-          <p class="breadcrumb">سجل الصادر</p>
+          <p class="breadcrumb">${breadcrumb}</p>
           <h1>${title}</h1>
         </div>
       </section>
@@ -103,19 +123,24 @@ export function createOutgoingRegister({ collection, prefix, title, iconName, to
         </div>
 
         <div class="form-grid">
+          ${leadFields.map(fieldHtml).join('')}
           <label class="field">
-            <span>رقم التقرير</span>
-            <div class="prefix-input">
+            <span>${numberLabel}</span>
+            ${
+              prefix
+                ? `<div class="prefix-input">
               <span class="prefix">${prefix}</span>
               <input name="number" type="text" inputmode="numeric" dir="ltr" data-format="integer" maxlength="7" autocomplete="off" required />
-            </div>
+            </div>`
+                : `<input name="number" type="text" inputmode="numeric" dir="ltr" class="num-input" data-format="integer" maxlength="7" autocomplete="off" required />`
+            }
           </label>
           <div class="field">
-            <span>التاريخ</span>
+            <span>${dateLabel}</span>
             ${datePickerHtml('date')}
           </div>
           <label class="field field-wide">
-            <span>اسم الجهة</span>
+            <span>${entityLabel}</span>
             <input name="entity" type="text" />
           </label>
           <label class="field field-full">
@@ -128,9 +153,19 @@ export function createOutgoingRegister({ collection, prefix, title, iconName, to
         <div class="attachments">
           <div class="attachments-head">
             <h3>${icon('paperclip', 18)} المرفقات <span class="count" id="att-count"></span></h3>
-            <button type="button" class="btn btn-soft" id="btn-add-files">${icon('plus', 18)} إضافة ملفات</button>
+            <div class="att-add-buttons">
+              ${categories.map(
+                (c) => `<button type="button" class="btn btn-soft" data-add-category="${c.key}">${icon('plus', 18)} ${c.label}</button>`
+              ).join('')}
+            </div>
           </div>
-          <ul class="file-list" id="file-list"></ul>
+          ${categories.map(
+            (c) => `
+            <div class="att-group">
+              <h4 class="att-group-title">${icon(c.icon, 16)} ${c.label} <span class="count" data-count="${c.key}"></span></h4>
+              <ul class="file-list" data-list="${c.key}"></ul>
+            </div>`
+          ).join('')}
         </div>
 
         <div class="form-actions">
@@ -139,7 +174,7 @@ export function createOutgoingRegister({ collection, prefix, title, iconName, to
       </form>
 
       <section class="card table-card">
-        <div class="form-head"><h2>السجلات المحفوظة <span class="fy-badge">${getFiscalYear()}</span> <span class="count" id="rec-count"></span></h2></div>
+        <div class="form-head"><h2>السجلات المحفوظة <span class="fy-badge">${getFiscalYear()}</span> <span class="count" id="rec-count"></span></h2>${tableToolsHtml()}</div>
         <div id="records"></div>
       </section>
     `;
@@ -147,6 +182,7 @@ export function createOutgoingRegister({ collection, prefix, title, iconName, to
 
   // حقول إضافية (تظهر في المالية والمرحلية فقط)
   function fieldHtml(x) {
+    if (x.type === 'date') return `<div class="field" data-date-field="${x.name}"><span>${x.label}</span>${datePickerHtml(x.name)}</div>`;
     const cls = x.type === 'textarea' ? 'field field-full' : 'field';
     let input;
     if (x.type === 'textarea') input = `<textarea name="${x.name}" rows="4"></textarea>`;
@@ -163,12 +199,18 @@ export function createOutgoingRegister({ collection, prefix, title, iconName, to
   }
 
   function renderFiles() {
-    const list = root.querySelector('#file-list');
-    const files = form.attachments;
-    root.querySelector('#att-count').textContent = files.length ? `(${files.length})` : '';
+    const all = form.attachments;
+    root.querySelector('#att-count').textContent = all.length ? `(${all.length})` : '';
+    for (const c of categories) {
+      const files = all.filter((f) => categoryOf(f) === c.key);
+      root.querySelector(`[data-count="${c.key}"]`).textContent = files.length ? `(${files.length})` : '';
+      renderFileList(root.querySelector(`[data-list="${c.key}"]`), files, c);
+    }
+  }
 
+  function renderFileList(list, files, c) {
     if (!files.length) {
-      list.innerHTML = `<li class="file-empty">لا توجد مرفقات. اضغط "إضافة ملفات" لإرفاق وورد أو إكسل أو PDF أو صور أو غيرها.</li>`;
+      list.innerHTML = `<li class="file-empty">لا توجد ${c.label}. اضغط زر "${c.label}" للإضافة.</li>`;
       return;
     }
 
@@ -202,13 +244,16 @@ export function createOutgoingRegister({ collection, prefix, title, iconName, to
     // آخر 100 سجل فقط (الأحدث أولاً)
     const sorted = [...records].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')).slice(0, MAX_ROWS);
     if (records.length > MAX_ROWS) root.querySelector('#rec-count').textContent = `(آخر ${MAX_ROWS} من ${records.length})`;
+    const leadCols = leadFields.filter((x) => x.type !== 'textarea');
     const extraCols = extraFields.filter((x) => x.type !== 'textarea');
-    const notesCols = extraFields.filter((x) => x.type === 'textarea');
+    const notesCols = allFields.filter((x) => x.type === 'textarea');
     box.innerHTML = `
       <div class="table-scroll">
       <table class="table">
         <thead><tr>
-          <th>رقم التقرير</th><th>التاريخ</th><th>اسم الجهة</th><th>الموضوع</th>
+          <th>${numberLabel}</th><th>${dateLabel}</th>
+          ${leadCols.map((x) => `<th>${x.label}</th>`).join('')}
+          <th>${entityLabel}</th><th>الموضوع</th>
           ${extraCols.map((x) => `<th>${x.label}</th>`).join('')}
           ${notesCols.map((x) => `<th>${x.label}</th>`).join('')}
           <th>المرفقات</th><th>إجراءات</th>
@@ -220,6 +265,7 @@ export function createOutgoingRegister({ collection, prefix, title, iconName, to
             <tr data-id="${r.id}" class="${form.id === r.id ? 'is-editing' : ''}">
               <td><span class="pill">${esc(r.number)}</span></td>
               <td>${esc(r.date)}</td>
+              ${leadCols.map((x) => `<td class="${x.type === 'date' ? '' : 'cell-wrap'}">${displayValue(x, r[x.name])}</td>`).join('')}
               <td class="cell-wrap">${esc(r.entity) || '<span class="muted">—</span>'}</td>
               <td class="cell-long">${esc(r.subject) || '<span class="muted">—</span>'}</td>
               ${extraCols.map((x) => `<td class="${x.format ? 'cell-num' : ''}">${displayValue(x, r[x.name])}</td>`).join('')}
@@ -256,7 +302,8 @@ export function createOutgoingRegister({ collection, prefix, title, iconName, to
     datePicker?.refresh();
     f.entity.value = form.entity;
     f.subject.value = form.subject;
-    extraFields.forEach((x) => (f[x.name].value = x.format === 'money' ? formatMoney(form[x.name]) : form[x.name] ?? ''));
+    allFields.forEach((x) => (f[x.name].value = x.format === 'money' ? formatMoney(form[x.name]) : form[x.name] ?? ''));
+    fieldPickers.forEach((p) => p.refresh());
     root.querySelector('#form-title').textContent = form.id ? `تعديل السجل ${form.number}` : 'إضافة سجل جديد';
     root.querySelector('#save-label').textContent = form.id ? 'حفظ التعديلات' : 'حفظ';
     root.querySelector('#btn-new').hidden = !form.id;
@@ -288,8 +335,8 @@ export function createOutgoingRegister({ collection, prefix, title, iconName, to
     e.preventDefault();
     const f = e.target;
     const digits = parseInt(f.number.value.trim(), 10);
-    if (!Number.isFinite(digits) || digits < 1) return notify('يرجى إدخال رقم التقرير.', 'error');
-    const number = `${prefix} ${digits}`;
+    if (!Number.isFinite(digits) || digits < 1) return notify(`يرجى إدخال ${numberLabel}.`, 'error');
+    const number = fmtNumber(digits);
     if (records.some((r) => r.number.trim() === number && r.id !== form.id)) {
       return notify(`الرقم ${number} مستخدم مسبقاً في سجل آخر. اختر رقماً مختلفاً.`, 'error');
     }
@@ -383,6 +430,29 @@ export function createOutgoingRegister({ collection, prefix, title, iconName, to
     return !!(form.entity || form.subject || extraNames.some((n) => form[n]));
   }
 
+  // إضافة مرفق: كتابة الاسم أولاً (إلزامي) ثم اختيار الملف
+  async function addAttachment(category) {
+    const c = categories.find((x) => x.key === category);
+    const name = await promptDialog({
+      title: `إضافة ${c.label.replace('مرفقات', 'مرفق')}`,
+      label: 'اسم المرفق',
+      confirmText: 'اختيار الملف',
+      iconName: 'paperclip',
+      sanitize: cleanFileName,
+    });
+    if (!name) return;
+    try {
+      const [file] = await window.api.files.add({ multiple: false });
+      if (!file) return;
+      const att = { ...file, name, category };
+      form.attachments.push(att);
+      form.added.push(att);
+      renderFiles();
+    } catch (err) {
+      notify('تعذر إضافة الملف: ' + errMsg(err), 'error');
+    }
+  }
+
   async function onRecordAction(e) {
     const btn = e.target.closest('[data-act]');
     if (!btn) return;
@@ -417,6 +487,29 @@ export function createOutgoingRegister({ collection, prefix, title, iconName, to
     }
   }
 
+  // بيانات التصدير والطباعة: كل سجلات السنة المالية مرتبة حسب الرقم
+  function exportData() {
+    const cols = [
+      { label: numberLabel, get: (r) => r.number, w: 12 },
+      { label: dateLabel, get: (r) => r.date, w: 13 },
+      ...leadFields.filter((x) => x.type !== 'textarea').map((x) => ({ label: x.label, get: (r) => r[x.name], w: 14 })),
+      { label: entityLabel, get: (r) => r.entity, w: 28 },
+      { label: 'الموضوع', get: (r) => r.subject, w: 50 },
+      ...extraFields.filter((x) => x.type !== 'textarea').map((x) => ({ label: x.label, get: (r) => (x.format === 'money' ? formatMoney(r[x.name]) : r[x.name]), w: 16 })),
+      ...allFields.filter((x) => x.type === 'textarea').map((x) => ({ label: x.label, get: (r) => r[x.name], w: 30 })),
+      { label: 'عدد المرفقات', get: (r) => r.attachments?.length || '', w: 10 },
+    ];
+    const sorted = [...records].sort((a, b) => (numOf(a.number) || 0) - (numOf(b.number) || 0));
+    return {
+      title: `${title} - السنة المالية ${getFiscalYear()}`,
+      sheetName: title,
+      notes: [`عدد السجلات: ${sorted.length}`],
+      head: ['ت', ...cols.map((c) => c.label)],
+      widths: [6, ...cols.map((c) => c.w)],
+      rows: sorted.map((r, i) => [i + 1, ...cols.map((c) => c.get(r) ?? '')]),
+    };
+  }
+
   const inFiscalYear = (r) => String(r.date || '').slice(0, 4) === String(getFiscalYear());
 
   // التاريخ الافتراضي: اليوم والشهر الحاليان، بسنة السنة المالية المختارة
@@ -443,7 +536,11 @@ export function createOutgoingRegister({ collection, prefix, title, iconName, to
       el.querySelector('#record-form').innerHTML = '<p class="file-empty">هذه الصفحة تعمل داخل تطبيق Electron فقط (npm run dev).</p>';
       return;
     }
-    datePicker = attachDatePicker(el.querySelector('.date-field'), (iso) => (form.date = iso));
+    datePicker = attachDatePicker(el.querySelector('input[name="date"]').closest('.date-field'), (iso) => (form.date = iso));
+    // تواريخ إضافية (مثل تاريخ الكتاب): السنة حرة لأن الكتاب قد يكون من سنة سابقة
+    fieldPickers = dateFields.map((x) =>
+      attachDatePicker(el.querySelector(`[data-date-field="${x.name}"] .date-field`), (iso) => (form[x.name] = iso), { freeYear: true })
+    );
     window.addEventListener('fiscalyearchange', onFiscalYearChange);
     // نعرض ونرقّم سجلات السنة المالية المختارة فقط (حسب سنة تاريخ السجل)
     // قاعدة البيانات تُرجع سجلات السنة المالية المختارة فقط
@@ -463,7 +560,7 @@ export function createOutgoingRegister({ collection, prefix, title, iconName, to
     const f = el.querySelector('#record-form');
     f.addEventListener('input', onNumberInput, true); // تنسيق حقول الأرقام أولاً
     f.addEventListener('input', () => {
-      form.number = `${prefix} ${f.number.value}`;
+      form.number = fmtNumber(f.number.value);
       form.date = f.date.value;
       form.entity = f.entity.value;
       form.subject = f.subject.value;
@@ -471,14 +568,10 @@ export function createOutgoingRegister({ collection, prefix, title, iconName, to
     });
     f.addEventListener('submit', onSubmit);
     el.querySelector('#btn-new').addEventListener('click', () => loadForm(emptyForm()));
-    el.querySelector('#btn-add-files').addEventListener('click', async () => {
-      const added = await window.api.files.add();
-      form.attachments.push(...added);
-      form.added.push(...added);
-      renderFiles();
-    });
-    el.querySelector('#file-list').addEventListener('click', onFileAction);
+    el.querySelectorAll('[data-add-category]').forEach((b) => b.addEventListener('click', () => addAttachment(b.dataset.addCategory)));
+    el.querySelectorAll('[data-list]').forEach((l) => l.addEventListener('click', onFileAction));
     el.querySelector('#records').addEventListener('click', onRecordAction);
+    bindTableTools(el.querySelector('.table-card'), exportData);
   }
 
   return {
@@ -490,6 +583,8 @@ export function createOutgoingRegister({ collection, prefix, title, iconName, to
       window.removeEventListener('fiscalyearchange', onFiscalYearChange);
       datePicker?.destroy();
       datePicker = null;
+      fieldPickers.forEach((p) => p.destroy());
+      fieldPickers = [];
       return discardForm();
     },
   };

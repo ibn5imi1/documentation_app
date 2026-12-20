@@ -1,7 +1,7 @@
 import { icon } from '../icons.js';
 import { getFiscalYear } from '../fiscal-year.js';
 
-const MONTHS = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
+export const MONTHS = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
 const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -36,13 +36,18 @@ export function datePickerHtml(name) {
     </div>`;
 }
 
-export function attachDatePicker(field, onChange) {
+/**
+ * options.freeYear: السنة غير مقيدة بالسنة المالية (مثل تاريخ كتاب وارد من سنة سابقة)
+ * ويمكن تغييرها من داخل التقويم.
+ */
+export function attachDatePicker(field, onChange, { freeYear = false } = {}) {
   const hidden = field.querySelector('input[type=hidden]');
   const display = field.querySelector('.date-display');
   const pop = field.querySelector('.cal-pop');
   let viewMonth = 0;
+  let viewYear = getFiscalYear();
 
-  const year = () => getFiscalYear();
+  const year = () => (freeYear ? viewYear : getFiscalYear());
 
   function refresh() {
     field.querySelector('.date-text').textContent = formatDateLong(hidden.value) || 'اختر التاريخ';
@@ -71,9 +76,13 @@ export function attachDatePicker(field, onChange) {
 
     pop.innerHTML = `
       <div class="cal-head">
-        <button type="button" class="cal-nav" data-nav="-1" ${viewMonth === 0 ? 'disabled' : ''} title="الشهر السابق">${icon('chevron', 18)}</button>
-        <div class="cal-title"><strong>${MONTHS[viewMonth]}</strong><small>السنة المالية ${y}</small></div>
-        <button type="button" class="cal-nav next" data-nav="1" ${viewMonth === 11 ? 'disabled' : ''} title="الشهر التالي">${icon('chevron', 18)}</button>
+        <button type="button" class="cal-nav" data-nav="-1" ${viewMonth === 0 && !freeYear ? 'disabled' : ''} title="الشهر السابق">${icon('chevron', 18)}</button>
+        <div class="cal-title"><strong>${MONTHS[viewMonth]}</strong>${
+          freeYear
+            ? `<span class="cal-year"><button type="button" class="cal-year-btn" data-year="-1" title="السنة السابقة">${icon('chevron', 14)}</button><small>${y}</small><button type="button" class="cal-year-btn next" data-year="1" title="السنة التالية">${icon('chevron', 14)}</button></span>`
+            : `<small>السنة المالية ${y}</small>`
+        }</div>
+        <button type="button" class="cal-nav next" data-nav="1" ${viewMonth === 11 && !freeYear ? 'disabled' : ''} title="الشهر التالي">${icon('chevron', 18)}</button>
       </div>
       <div class="cal-months">
         ${MONTHS.map((m, i) => `<button type="button" class="cal-month ${i === viewMonth ? 'active' : ''}" data-month="${i}">${m}</button>`).join('')}
@@ -85,6 +94,7 @@ export function attachDatePicker(field, onChange) {
 
   const open = () => {
     const sel = parse(hidden.value);
+    if (freeYear) viewYear = sel ? sel.y : getFiscalYear();
     viewMonth = sel && sel.y === year() ? sel.m : year() === new Date().getFullYear() ? new Date().getMonth() : 0;
     renderCalendar();
     pop.hidden = false;
@@ -102,7 +112,14 @@ export function attachDatePicker(field, onChange) {
   pop.addEventListener('click', (e) => {
     const t = e.target.closest('button');
     if (!t) return;
-    if (t.dataset.nav) viewMonth = Math.min(11, Math.max(0, viewMonth + Number(t.dataset.nav)));
+    if (t.dataset.nav) {
+      const m = viewMonth + Number(t.dataset.nav);
+      if (freeYear) {
+        viewYear += Math.floor(m / 12);
+        viewMonth = (m + 12) % 12;
+      } else viewMonth = Math.min(11, Math.max(0, m));
+    }
+    if (t.dataset.year) viewYear += Number(t.dataset.year);
     if (t.dataset.month) viewMonth = Number(t.dataset.month);
     if (t.dataset.day) {
       set(toIso(year(), viewMonth, Number(t.dataset.day)));

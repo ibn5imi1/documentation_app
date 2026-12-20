@@ -1,0 +1,163 @@
+/* =====================================================
+   أساسيات مصمم الطباعة كما في documents_app (base / dropdown / checkbox)
+   محصورة داخل نافذة المصمم فقط، وبألوان التوثيق.
+   :where() يُبقي قوة القواعد كما هي في المشروع الأصلي حتى يتطابق الشكل.
+   ===================================================== */
+.pd-overlay {
+  --pd-primary: #e8730c;
+  --pd-primary-dark: #c2560a;
+  --pd-border: #eadfd2;
+  --pd-text: #2b2118;
+  --pd-danger: #c0392b;
+}
+
+:where(.pd-overlay) .hidden { display: none !important; }
+
+/* ===== الحقول ===== */
+:where(.pd-overlay) input,
+:where(.pd-overlay) select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--pd-border);
+  border-radius: 8px;
+  font: inherit;
+  background: #fff;
+}
+:where(.pd-overlay) input:focus,
+:where(.pd-overlay) select:focus {
+  outline: 2px solid var(--pd-primary);
+  border-color: transparent;
+}
+:where(.pd-overlay) textarea {
+  width: 100%;
+  height: 84px;
+  padding: 10px 12px;
+  border: 1px solid var(--pd-border);
+  border-radius: 8px;
+  font: inherit;
+  background: #fff;
+  resize: none;
+  overflow-y: auto;
+}
+:where(.pd-overlay) textarea:focus {
+  outline: 2px solid var(--pd-primary);
+  border-color: transparent;
+}
+/* أسهم حقول الأرقام كما في الأصل */
+:where(.pd-overlay) input[type='number'] { appearance: auto; }
+:where(.pd-overlay) input[type='number']::-webkit-inner-spin-button,
+:where(.pd-overlay) input[type='number']::-webkit-outer-spin-button { -webkit-appearance: inner-spin-button; }
+
+/* ===== الأزرار ===== */
+:where(.pd-overlay) .btn {
+  padding: 10px 18px;
+  border: none;
+  border-radius: 8px;
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.15s;
+  box-shadow: none;
+  display: inline-block;
+  font-weight: normal;
+}
+:where(.pd-overlay) .btn:active { transform: none; }
+:where(.pd-overlay) .btn-primary { background: var(--pd-primary); color: #fff; box-shadow: none; }
+:where(.pd-overlay) .btn-primary:hover { background: var(--pd-primary-dark); box-shadow: none; }
+:where(.pd-overlay) .btn-light { background: #f3e8dc; color: var(--pd-text); }
+:where(.pd-overlay) .btn-light:hover { background: #eadac8; }
+
+/* ===== القوائم المنسدلة المخصصة ===== */
+:where(.pd-overlay) select.dd-native { display: none !important; }
+:where(.pd-overlay) .dd { position: relative; width: 100%; }
+:where(.pd-overlay) .dd-button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--pd-border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--pd-text);
+  font: inherit;
+  text-align: right;
+  cursor: pointer;
+}
+:where(.pd-overlay) .dd-button:focus-visible { outline: 2px solid var(--pd-primary); }
+:where(.pd-overlay) .dd.open .dd-button { border-color: var(--pd-primary); }
+:where(.pd-overlay) .dd-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:where(.pd-overlay) .dd-arrow { flex-shrink: 0; color: var(--pd-primary); transition: transform 0.2s; }
+:where(.pd-overlay) .dd.open .dd-arrow { transform: rotate(180deg); }
+:where(.pd-overlay) .dd.disabled .dd-button { background: #f3ece4; cursor: not-allowed; opacity: 0.75; }
+:where(.pd-overlay) .dd-list {
+  position: fixed;
+  width: max-content;
+  max-width: 380px;
+  list-style: none;
+  background: #fff;
+  color: var(--pd-text);
+  border-radius: 0 0 8px 8px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+  overflow-y: auto;
+  z-index: 1000;
+}
+:where(.pd-overlay) .dd-list li { padding: 12px 16px; cursor: pointer; }
+:where(.pd-overlay) .dd-list li:hover { background: #fff1e0; }
+:where(.pd-overlay) .dd-list li.selected { background: #ffe4c2; font-weight: 700; }
+:where(.pd-overlay) .dd-list li.disabled { color: #b4a596; cursor: not-allowed; }
+
+/* ===== مربعات الاختيار ===== */
+:where(.pd-overlay) input[type='checkbox'] {
+  --cb-border: #e2c4a4;
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  margin: 0;
+  border: 2px solid var(--cb-border);
+  border-radius: 7px;
+  background: #fff;
+  box-shadow: none;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, box-shadow 0.2s, transform 0.15s;
+}
+:where(.pd-overlay) input[type='checkbox']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 80% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 80% no-repeat;
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 0.25s ease 0.05s;
+}
+:where(.pd-overlay) input[type='checkbox']:hover:not(:disabled) {
+  --cb-border: var(--pd-primary);
+  box-shadow: 0 0 0 4px rgba(232, 115, 12, 0.12);
+}
+:where(.pd-overlay) input[type='checkbox']:checked {
+  --cb-border: var(--pd-primary-dark);
+  background: linear-gradient(135deg, #f2a516, #e8730c);
+  animation: pd-checkbox-pop 0.32s ease;
+}
+:where(.pd-overlay) input[type='checkbox']:checked::after { clip-path: inset(0 0 0 0); }
+:where(.pd-overlay) input[type='checkbox']:active:not(:disabled) { transform: scale(0.85); }
+:where(.pd-overlay) input[type='checkbox']:focus { outline: none; border-color: var(--cb-border); }
+:where(.pd-overlay) input[type='checkbox']:focus-visible { outline: 2px solid var(--pd-primary); outline-offset: 2px; }
+:where(.pd-overlay) input[type='checkbox']:disabled { opacity: 0.5; cursor: not-allowed; }
+@keyframes pd-checkbox-pop {
+  0% { transform: scale(0.8); }
+  55% { transform: scale(1.2); }
+  100% { transform: scale(1); }
+}
+:where(.pd-overlay) label:has(> input[type='checkbox']) { cursor: pointer; user-select: none; }
+:where(.pd-overlay) label:has(> input[type='checkbox']:not(:disabled)):hover > input[type='checkbox'] {
+  --cb-border: var(--pd-primary);
+  box-shadow: 0 0 0 4px rgba(232, 115, 12, 0.12);
+}
+:where(.pd-overlay) label:has(> input[type='checkbox']:not(:disabled)):active > input[type='checkbox'] { transform: scale(0.85); }
+:where(.pd-overlay) label:has(> input[type='checkbox']:checked):hover > input[type='checkbox'] { --cb-border: var(--pd-primary-dark); }

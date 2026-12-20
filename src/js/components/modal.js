@@ -109,3 +109,63 @@ export function openPanel({ title, iconName = 'eye', tone = 'primary', bodyHtml,
   requestAnimationFrame(() => overlay.classList.add('show'));
   return { body: overlay.querySelector('.panel-body'), close };
 }
+
+/**
+ * نافذة لكتابة نص (مثل اسم المرفق). تُرجع النص، أو null عند الإلغاء.
+ */
+export function promptDialog({ title, label, confirmText = 'متابعة', iconName = 'edit', value = '', required = true, sanitize = (v) => v }) {
+  return new Promise((resolve) => {
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML = `
+      <form class="modal modal-prompt" role="dialog" aria-modal="true" novalidate>
+        <span class="modal-icon tone-indigo">${icon(iconName, 26)}</span>
+        <h3></h3>
+        <label class="field prompt-field">
+          <span></span>
+          <input type="text" autocomplete="off" />
+        </label>
+        <p class="prompt-error" hidden>هذا الحقل مطلوب.</p>
+        <div class="modal-actions">
+          <button type="submit" class="btn btn-primary"></button>
+          <button type="button" class="btn btn-ghost" data-cancel>إلغاء</button>
+        </div>
+      </form>`;
+    overlay.querySelector('h3').textContent = title;
+    overlay.querySelector('.prompt-field span').textContent = label;
+    overlay.querySelector('[type=submit]').textContent = confirmText;
+    const input = overlay.querySelector('input');
+    const error = overlay.querySelector('.prompt-error');
+    input.value = value;
+
+    const close = (result) => {
+      document.removeEventListener('keydown', onKey, true);
+      overlay.classList.remove('show');
+      setTimeout(() => overlay.remove(), 180);
+      resolve(result);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(null); }
+    };
+
+    overlay.querySelector('form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const v = sanitize(input.value).trim();
+      if (required && !v) {
+        error.hidden = false;
+        input.focus();
+        return;
+      }
+      close(v);
+    });
+    input.addEventListener('input', () => (error.hidden = true));
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay || e.target.closest('[data-cancel]')) close(null);
+    });
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(overlay);
+    requestAnimationFrame(() => overlay.classList.add('show'));
+    input.focus();
+    input.select();
+  });
+}

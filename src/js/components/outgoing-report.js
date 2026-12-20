@@ -4,6 +4,8 @@ import { alertDialog, confirmDialog, openPanel } from './modal.js';
 import { attachDatePicker, datePickerHtml, formatDateLong, toIso } from './date-picker.js';
 import { getFiscalYear } from '../fiscal-year.js';
 import { esc, formatMoney, requestEdit } from '../utils.js';
+import { bindTableTools, tableToolsHtml } from '../print/table-tools.js';
+import { ATTACHMENT_CATEGORIES, categoryOf } from '../attachment-types.js';
 
 const dash = '<span class="muted">—</span>';
 
@@ -51,6 +53,7 @@ export function createOutgoingReport({ collection, prefix, registerPath, title, 
             <button type="button" data-sort="asc" class="active">${icon('sortAsc', 16)} تصاعدي</button>
             <button type="button" data-sort="desc">${icon('sortDesc', 16)} تنازلي</button>
           </div>
+          ${tableToolsHtml()}
         </div>
         <div class="rep-body">
           <div id="rep-table"></div>
@@ -132,10 +135,7 @@ export function createOutgoingReport({ collection, prefix, registerPath, title, 
       .join('');
 
     const files = r.attachments || [];
-    const filesHtml = files.length
-      ? `<ul class="file-list">${files
-          .map(
-            (f) => `
+    const fileItem = (f) => `
           <li class="file-item" data-stored="${esc(f.stored)}" data-name="${esc(f.ext ? `${f.name}.${f.ext}` : f.name)}">
             ${fileIcon(f.ext, 40)}
             <div class="file-info">
@@ -146,10 +146,14 @@ export function createOutgoingReport({ collection, prefix, registerPath, title, 
               <button type="button" class="icon-btn" data-file="open" title="فتح">${icon('open', 18)}</button>
               <button type="button" class="icon-btn" data-file="download" title="تحميل">${icon('download', 18)}</button>
             </div>
-          </li>`
-          )
-          .join('')}</ul>`
-      : `<p class="file-empty">لا توجد مرفقات.</p>`;
+          </li>`;
+    // المرفقات في قسمين: مرفقات التقرير ومرفقات أخرى
+    const filesHtml = ATTACHMENT_CATEGORIES.map((c) => {
+      const list = files.filter((f) => categoryOf(f) === c.key);
+      return `
+        <h4 class="view-sub">${icon(c.icon, 16)} ${c.label} <span class="count">(${list.length})</span></h4>
+        ${list.length ? `<ul class="file-list">${list.map(fileItem).join('')}</ul>` : `<p class="file-empty">لا توجد ${c.label}.</p>`}`;
+    }).join('');
 
     const { body } = openPanel({
       title: `السجل ${r.number}`,
@@ -163,7 +167,6 @@ export function createOutgoingReport({ collection, prefix, registerPath, title, 
           ${item('الموضوع', esc(r.subject), 'full pre')}
           ${extras}
         </div>
-        <h4 class="view-sub">${icon('paperclip', 16)} المرفقات <span class="count">(${files.length})</span></h4>
         ${filesHtml}`,
     });
 
@@ -266,6 +269,22 @@ export function createOutgoingReport({ collection, prefix, registerPath, title, 
     });
   }
 
+  // بيانات التصدير والطباعة: نفس نتائج البحث وبنفس الترتيب
+  function exportData() {
+    const rows = filtered();
+    const notes = [];
+    if (range.from || range.to) notes.push(`الفترة: من ${formatDateLong(range.from) || 'البداية'} إلى ${formatDateLong(range.to) || 'النهاية'}`);
+    notes.push(`عدد السجلات: ${rows.length}`);
+    return {
+      title: `${title} - السنة المالية ${getFiscalYear()}`,
+      sheetName: title,
+      notes,
+      head: ['ت', 'اسم الجهة', 'رقم الكتاب', 'تاريخ الكتاب', 'الموضوع'],
+      widths: [6, 30, 14, 26, 60],
+      rows: rows.map((r, i) => [i + 1, r.entity, r.number, formatDateLong(r.date), r.subject]),
+    };
+  }
+
   async function mount(el) {
     root = el;
     if (!window.api) {
@@ -291,6 +310,7 @@ export function createOutgoingReport({ collection, prefix, registerPath, title, 
       if (e.target.closest('[data-sort-toggle]')) setSort(sortDir === 'asc' ? 'desc' : 'asc');
     });
     el.querySelector('#rep-table').addEventListener('click', onAction);
+    bindTableTools(el.querySelector('.table-card'), exportData);
 
     // الافتراضي: السنة المالية كاملة، مع اللودر أثناء تحميل السجلات
     setPickers(toIso(getFiscalYear(), 0, 1), toIso(getFiscalYear(), 11, 31));

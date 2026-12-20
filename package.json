@@ -1,7 +1,7 @@
 {
   "name": "altawtheeq",
   "productName": "التوثيق",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "تطبيق التوثيق - سطح المكتب",
   "type": "module",
   "main": "electron/main.cjs",
@@ -69,6 +69,7 @@
     "wait-on": "^9.5.1"
   },
   "dependencies": {
-    "@fontsource-variable/cairo": "^5.3.1"
+    "@fontsource-variable/cairo": "^5.3.1",
+    "exceljs": "^4.4.0"
   }
 }
