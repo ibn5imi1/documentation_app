@@ -1,4 +1,4 @@
-// مصمم الطباعة: معاينة + تصميم الترويسة والتذييل + حفظ التصاميم وإعادة استعمالها
+// مصمم الطباعة: معاينة + تصميم الرأس والتذييل + حفظ التصاميم وإعادة استعمالها
 // منقول من مشروع documents_app مع تعديل الألوان والخط لتطابق تطبيق التوثيق
 import '../../css/print-sheet.css'
 import '../../css/print-base.css'
@@ -29,6 +29,7 @@ const FONT_CSS = `
 const STORE = 'print-templates' // التصاميم المحفوظة (عامة لكل الكشوف)
 const LAST_KEY = 'print-last-template' // آخر تصميم استُعمل
 const MM = 96 / 25.4 // بكسل لكل مليمتر
+const BAND_GAP = 8 // المسافة بين الصفحات المتجاورة (مم)
 
 // نفس الخط في المعاينة داخل التطبيق
 if (!document.getElementById('pd-font-css')) {
@@ -123,7 +124,7 @@ function normalize(tpl) {
     ...tpl,
     table: { ...base.table, ...(tpl.table ?? {}) },
     watermark: { ...base.watermark, ...(tpl.watermark ?? {}) },
-    // عناصر «وسط الصفحة» القديمة تنتقل إلى الترويسة (العلامة المائية لها قسم خاص الآن)
+    // عناصر «وسط الصفحة» القديمة تنتقل إلى الرأس (العلامة المائية لها قسم خاص الآن)
     items: (Array.isArray(tpl.items) ? tpl.items : []).map((item) => (item.zone === 'page' ? { ...item, zone: 'header' } : item)),
   }
 }
@@ -347,7 +348,7 @@ function parsePages(text) {
   return pages
 }
 
-// هل تظهر الترويسة/التذييل في الصفحة رقم page من total؟
+// هل تظهر الرأس/التذييل في الصفحة رقم page من total؟
 function visibleOn(mode, pagesText, page, total) {
   if (mode === 'none') return false
   if (mode === 'first') return page === 1
@@ -358,6 +359,8 @@ function visibleOn(mode, pagesText, page, total) {
 
 // اسم البرنامج صغيراً أسفل يسار كل ورقة
 const BRAND_HTML = '<span class="pd-brand">التوثيق</span>'
+// رقم الصفحة من عدد الصفحات (1/2، 2/2 ...) أسفل يمين الصفحة
+const pageNoHtml = (no, total) => `<span class="pd-pageno">${no}/${total}</span>`
 
 const REPEAT_OPTIONS = [
   ['all', 'كل الصفحات'],
@@ -459,12 +462,12 @@ function buildDesigner(source) {
           <select data-g="page" data-k="orientation">${options([['portrait', 'طولي'], ['landscape', 'عرضي']])}</select></label>
         <label class="pd-f">الهامش (مم)
           <input data-g="page" data-k="margin" data-t="num" type="number" min="0" max="40" step="1" /></label>
-        <label class="pd-f">ارتفاع الترويسة (مم)
+        <label class="pd-f">ارتفاع الرأس (مم)
           <input data-g="page" data-k="headerH" data-t="num" type="number" min="0" max="150" step="1" /></label>
         <label class="pd-f">ارتفاع التذييل (مم)
           <input data-g="page" data-k="footerH" data-t="num" type="number" min="0" max="100" step="1" /></label>
         <label class="pd-f">التكبير
-          <select class="pd-zoom">${options([['fit', 'ملاءمة'], ['0.5', '50%'], ['0.75', '75%'], ['1', '100%'], ['1.25', '125%'], ['1.5', '150%']])}</select></label>
+          <select class="pd-zoom">${options([['fit', 'ملاءمة'], ['all', 'الصفحات المتجاورة'], ['0.5', '50%'], ['0.75', '75%'], ['1', '100%'], ['1.25', '125%'], ['1.5', '150%']])}</select></label>
       </div>
     </div>
 
@@ -473,20 +476,20 @@ function buildDesigner(source) {
         <div class="pd-box">
           <h4>إضافة عنصر</h4>
           <label class="pd-pf">أضفه في
-            <select class="pd-add-zone">${options([['header', 'الترويسة'], ['footer', 'التذييل']])}</select></label>
+            <select class="pd-add-zone">${options([['header', 'الرأس'], ['footer', 'التذييل']])}</select></label>
           <div class="pd-btns" style="margin-top:8px">
             <button class="btn btn-light pd-add-text" type="button">+ نص</button>
             <button class="btn btn-light pd-add-image" type="button">+ صورة / لوغو</button>
             <button class="btn btn-light pd-add-line" type="button">+ خط</button>
           </div>
           <input class="pd-file" type="file" accept="image/*" hidden />
-          <p class="pd-hint">اسحب العنصر داخل الترويسة أو التذييل لتحريكه، واسحب المربع الأزرق في زاويته لتغيير عرضه.</p>
+          <p class="pd-hint">اسحب العنصر داخل الرأس أو التذييل لتحريكه، واسحب المربع الصغير في زاويته لتغيير عرضه.</p>
         </div>
         <div class="pd-box pd-props"></div>
         <div class="pd-box">
-          <h4>تكرار الترويسة والتذييل</h4>
+          <h4>تكرار الرأس والتذييل</h4>
           <div class="pd-grid">
-            <label class="pd-pf wide">الترويسة
+            <label class="pd-pf wide">الرأس
               <select data-g="page" data-k="headerMode">${options(REPEAT_OPTIONS)}</select></label>
             <label class="pd-pf wide pd-pages-input" data-for="header">أرقام الصفحات
               <input data-g="page" data-k="headerPages" type="text" autocomplete="off" placeholder="مثال: 1,3-5" /></label>
@@ -759,12 +762,15 @@ function buildDesigner(source) {
         ? plan.map((cols) => ({ node: buildSlice(working, cols), cols: [...cols].sort((a, b) => a - b) }))
         : [{ node: working.cloneNode(true), cols: visLabels.map((_, c) => c) }]
 
+      const group = parts.length > 1 ? list.length : null // أجزاء نفس الجدول تُعرض متجاورة
       parts.forEach(({ node, cols }, index) => {
         if (weights) applyWidths(node, cols.map((c) => weights[c]), cols.map((c) => sized.fixed[c]))
         list.push({
           node,
           newpage: index > 0,
-          labelText: parts.length > 1 ? `الجزء ${index + 1} من ${parts.length}` : '',
+          group,
+          slice: index,
+          labelText: '', // بدل «الجزء 1 من 2» يظهر رقم الصفحة أسفل يمين كل صفحة
         })
       })
     }
@@ -854,6 +860,8 @@ function buildDesigner(source) {
       return {
         table,
         newpage: list[i].newpage,
+        group: list[i].group,
+        slice: list[i].slice,
         labelText: list[i].labelText,
         zoom: wrap.style.zoom,
         labelH: list[i].labelText ? height(wrap.querySelector('.pd-part')) + 1.5 * MM : 0,
@@ -867,7 +875,40 @@ function buildDesigner(source) {
   }
 
   // يوزع الصفوف على الصفحات حسب المساحة المتبقية، ثم يرسم الصفحات
-  function layoutPages(parts) {
+  function layoutPages(rawParts) {
+    // أجزاء الجدول العريض (الأعمدة الزائدة) تُدمج في جزء واحد يأخذ لكل صف أطول ارتفاع بين الأجزاء،
+    // فتتطابق صفوف كل صفحة مع الصفحة التي بجانبها، ثم تُرسم كل صفحة مع جاراتها في صف واحد
+    const parts = []
+    for (const part of rawParts) {
+      if (part.group == null) {
+        parts.push(part)
+        continue
+      }
+      if (part.slice > 0) continue
+      const slices = rawParts.filter((p) => p.group === part.group)
+      const rows = part.rows.map((row, i) => ({
+        ...row,
+        h: Math.max(...slices.map((p) => p.rows[i]?.h ?? 0)),
+      }))
+      let g = -1
+      rows.forEach((row, i) => {
+        if (row.start) {
+          g = i
+          row.gh = 0
+        }
+        if (g >= 0) rows[g].gh += row.h
+      })
+      parts.push({
+        ...part,
+        rows,
+        slices,
+        newpage: true,
+        labelH: Math.max(...slices.map((p) => p.labelH)),
+        theadH: Math.max(...slices.map((p) => p.theadH)),
+        tfootH: Math.max(...slices.map((p) => p.tfootH)),
+      })
+    }
+
     const [, ph] = pageSize(tpl)
     const contentH = ph - 2 * tpl.margin
     const capacity = (contentH - 1) * MM
@@ -878,18 +919,36 @@ function buildDesigner(source) {
 
     function paginate(total) {
       const pages = []
-      const newPage = () => {
-        const no = pages.length + 1
-        const hv = visibleOn(tpl.headerMode, tpl.headerPages, no, total)
-        const fv = visibleOn(tpl.footerMode, tpl.footerPages, no, total)
-        const page = { no, chunks: [], left: capacity - (hv ? headPx : 0) - (fv ? footPx : 0) }
+      let nextNo = 1
+      // width = عدد الصفحات المتجاورة (أجزاء الجدول العريض)، وكلها بنفس الصفوف
+      const room = (page) => {
+        const nos = Array.from({ length: page.width }, (_, k) => page.no + k)
+        const hv = nos.some((no) => visibleOn(tpl.headerMode, tpl.headerPages, no, total))
+        const fv = nos.some((no) => visibleOn(tpl.footerMode, tpl.footerPages, no, total))
+        return capacity - (hv ? headPx : 0) - (fv ? footPx : 0)
+      }
+      const newPage = (width = 1) => {
+        const page = { no: nextNo, width, chunks: [] }
+        page.left = room(page)
         pages.push(page)
+        nextNo += width
         return page
+      }
+      // صفحة فارغة تتحول إلى صف صفحات متجاورة بالعرض المطلوب
+      const setWidth = (page, width) => {
+        if (page.width === width) return
+        nextNo += width - page.width
+        page.width = width
+        page.left = room(page)
       }
 
       let page = newPage()
+      let afterGroup = false
       for (const part of parts) {
-        if (part.newpage && page.chunks.length) page = newPage()
+        const width = part.slices ? part.slices.length : 1
+        if ((part.newpage || afterGroup || page.width !== width) && page.chunks.length) page = newPage(width)
+        else setWidth(page, width)
+        afterGroup = Boolean(part.slices)
         const count = part.rows.length
         let i = 0
         let first = true
@@ -898,7 +957,7 @@ function buildDesigner(source) {
           const head = (first ? part.labelH : 0) + part.theadH
           const need = keep ? Math.min(part.rows[i].gh ?? part.rows[i].h, capacity - head) : part.rows[i].h
           if (page.chunks.length && page.left < head + need) {
-            page = newPage()
+            page = newPage(width)
             continue
           }
 
@@ -944,10 +1003,11 @@ function buildDesigner(source) {
     }
 
     // عدد الصفحات يؤثر في «الصفحة الأخيرة فقط»، لذلك نكرر الحساب حتى يستقر
+    const count = (list) => list.reduce((sum, p) => sum + p.width, 0)
     let total = 1
     let pages = paginate(total)
-    for (let attempt = 0; attempt < 4 && pages.length !== total; attempt++) {
-      total = pages.length
+    for (let attempt = 0; attempt < 4 && count(pages) !== total; attempt++) {
+      total = count(pages)
       pages = paginate(total)
     }
     renderPages(pages)
@@ -979,12 +1039,33 @@ function buildDesigner(source) {
     return wrap
   }
 
-  function renderPages(pages) {
+  function renderPages(bands) {
     const [pw, ph] = pageSize(tpl)
-    const total = pages.length
     papers.replaceChildren()
 
-    for (const page of pages) {
+    // كل صف = صفحة + الصفحات التي بجانبها (أجزاء الأعمدة)، بترتيب الطباعة نفسه
+    const pages = []
+    const rows = bands.map((band) => {
+      const row = []
+      for (let k = 0; k < band.width; k++) {
+        const chunks = band.chunks.map((chunk) => (chunk.part.slices ? { ...chunk, part: chunk.part.slices[k] } : chunk))
+        const page = { no: band.no + k, chunks }
+        row.push(page)
+        pages.push(page)
+      }
+      return row
+    })
+    const total = pages.length
+    const widest = Math.max(1, ...bands.map((band) => band.width))
+    sheet.style.width = `${pw * widest + BAND_GAP * (widest - 1)}mm`
+    sheet.dataset.widest = String(widest)
+
+    for (const row of rows) {
+      const bandEl = document.createElement('div')
+      bandEl.className = 'pd-band'
+      bandEl.style.gap = `${BAND_GAP}mm`
+      papers.append(bandEl)
+     for (const page of row) {
       const paper = document.createElement('div')
       paper.className = 'pd-paper'
       paper.style.width = `${pw}mm`
@@ -1011,7 +1092,7 @@ function buildDesigner(source) {
       const footerShown = visibleOn(tpl.footerMode, tpl.footerPages, page.no, total)
 
       // الصفحة الأولى تحتفظ دائماً بمنطقتين للتحرير (باهتتان إن لم تظهرا في الطباعة)
-      if (headerShown || page.no === 1) pg.append(zone('header', 'الترويسة', tpl.headerH, !headerShown))
+      if (headerShown || page.no === 1) pg.append(zone('header', 'الرأس', tpl.headerH, !headerShown))
 
       const content = document.createElement('div')
       content.className = 'pd-content'
@@ -1021,8 +1102,9 @@ function buildDesigner(source) {
       if (footerShown || page.no === 1) pg.append(zone('footer', 'التذييل', tpl.footerH, !footerShown))
 
       paper.append(pg)
-      paper.insertAdjacentHTML('beforeend', BRAND_HTML)
-      papers.append(paper)
+      paper.insertAdjacentHTML('beforeend', BRAND_HTML + pageNoHtml(page.no, total))
+      bandEl.append(paper)
+     }
     }
 
     renderWatermark()
@@ -1160,10 +1242,14 @@ function buildDesigner(source) {
 
   /* ---------- تطبيق إعدادات الصفحة ---------- */
   function updateScaleBox() {
+    const pagePx = pageSize(tpl)[0] * MM
+    const fitTo = (px) => Math.min(1.5, Math.max(0.1, (stage.clientWidth - 48) / px))
     const z =
       zoomMode === 'fit'
-        ? Math.min(1.5, Math.max(0.2, (stage.clientWidth - 48) / sheet.offsetWidth))
-        : num(zoomMode, 1)
+        ? fitTo(pagePx) // صفحة واحدة بعرض المنطقة (والتي بجانبها بالتمرير الأفقي)
+        : zoomMode === 'all'
+          ? fitTo(sheet.offsetWidth) // كل الصفحات المتجاورة ظاهرة معاً
+          : num(zoomMode, 1)
     sheet.style.transform = `scale(${z})`
     scaleBox.style.width = `${sheet.offsetWidth * z}px`
     scaleBox.style.height = `${sheet.offsetHeight * z}px`
@@ -1171,7 +1257,7 @@ function buildDesigner(source) {
 
   function applyPage(rebuild = true) {
     const [pw] = pageSize(tpl)
-    sheet.style.width = `${pw}mm`
+    if (!sheet.style.width) sheet.style.width = `${pw}mm`
 
     const t = tpl.table
     inner.style.setProperty('--pd-fs', `${t.fontSize}pt`)
@@ -1184,7 +1270,7 @@ function buildDesigner(source) {
     updateScaleBox()
   }
 
-  /* ---------- عناصر الترويسة والتذييل ---------- */
+  /* ---------- عناصر الرأس والتذييل ---------- */
   function buildItem(item, info) {
     const node = document.createElement('div')
     node.className = `pd-item pd-${item.type}`
@@ -1255,7 +1341,7 @@ function buildDesigner(source) {
 
     const pos = `
       <label class="pd-pf">المنطقة
-        <select data-k="zone">${options([['header', 'الترويسة'], ['footer', 'التذييل']])}</select></label>
+        <select data-k="zone">${options([['header', 'الرأس'], ['footer', 'التذييل']])}</select></label>
       <label class="pd-pf">العرض (مم)
         <input data-k="w" data-t="num" type="number" step="0.5" min="3" /></label>
       <label class="pd-pf">المسافة من اليسار (مم)
@@ -1446,9 +1532,31 @@ function buildDesigner(source) {
     markDirty()
   })
 
-  q('.pd-zoom').addEventListener('change', (e) => {
+  const zoomSelect = q('.pd-zoom')
+  zoomSelect.addEventListener('change', (e) => {
     zoomMode = e.target.value
     updateScaleBox()
+  })
+
+  // نقر مزدوج: يصغّر لعرض الصفحة مع التي بجانبها، ونقر مزدوج على إحداها يكبّرها ويركّز عليها
+  stage.addEventListener('dblclick', (e) => {
+    if (e.target.closest('.pd-handle')) return // مقبض تغيير العرض
+    const paper = e.target.closest('.pd-paper')
+    if (zoomMode !== 'all') {
+      zoomMode = 'all'
+      zoomSelect.value = 'all'
+      updateScaleBox()
+      paper?.scrollIntoView({ block: 'center', inline: 'center' })
+      return
+    }
+    zoomMode = 'fit'
+    zoomSelect.value = 'fit'
+    updateScaleBox()
+    if (!paper) return
+    paper.scrollIntoView({ block: 'start', inline: 'center' })
+    papers.querySelectorAll('.pd-focus').forEach((n) => n.classList.remove('pd-focus'))
+    paper.classList.add('pd-focus')
+    setTimeout(() => paper.classList.remove('pd-focus'), 1600)
   })
 
   /* ---------- حفظ التصاميم وحذفها ---------- */
@@ -1513,7 +1621,7 @@ function buildDesigner(source) {
   })
 
   /* ---------- إضافة العناصر ---------- */
-  // المنطقة التي تُضاف إليها العناصر الجديدة: الترويسة أو التذييل
+  // المنطقة التي تُضاف إليها العناصر الجديدة: الرأس أو التذييل
   const addZone = () => q('.pd-add-zone').value
   // العنصر الجديد في التذييل يُوضع تحت آخر عنصر موجود حتى لا يتراكب عليه
   const startY = (zone) => {
@@ -1783,7 +1891,7 @@ function buildDesigner(source) {
       paper.className = 'pd-printpaper'
       paper.style.cssText = `width:${pw}mm;height:${ph - 0.3}mm;padding:${tpl.margin}mm`
       paper.append(node)
-      paper.insertAdjacentHTML('beforeend', BRAND_HTML)
+      paper.insertAdjacentHTML('beforeend', BRAND_HTML + pageNoHtml(page.dataset.no, page.dataset.total))
       copy.append(paper)
     })
 

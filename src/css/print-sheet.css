@@ -235,3 +235,15 @@
   color: #c08a5a;
   pointer-events: none;
 }
+
+/* رقم الصفحة أسفل يمين كل صفحة */
+.pd-pageno {
+  position: absolute;
+  right: 5mm;
+  bottom: 2.5mm;
+  direction: ltr;
+  font-family: Tahoma, Arial, sans-serif;
+  font-size: 8pt;
+  color: #555;
+  pointer-events: none;
+}
