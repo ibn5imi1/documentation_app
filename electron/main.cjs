@@ -79,6 +79,7 @@ function registerIpc() {
     return true;
   });
   ipcMain.handle('attendance:day', (_e, date) => store.attendanceDay(date));
+  ipcMain.handle('attendance:range', (_e, from, to) => store.attendanceRange(from, to));
   ipcMain.handle('attendance:month', (_e, year, month) => store.attendanceMonth(year, month));
   ipcMain.handle('attendance:set', (_e, date, employeeId, status) => store.setAttendance(date, employeeId, status));
   ipcMain.handle('attendance:fill-month', (_e, year, month) => store.fillMonth(year, month));

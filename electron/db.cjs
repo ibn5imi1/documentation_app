@@ -260,6 +260,14 @@ function createStore(dataDir) {
         .all(prefix + '01', prefix + '31');
     },
 
+    /** كل حالات الحضور بين تاريخين (للتقارير) */
+    attendanceRange(from, to) {
+      if (!isIsoDate(from) || !isIsoDate(to)) throw new Error('تاريخ غير صالح');
+      return db
+        .prepare('SELECT date, employee_id AS employeeId, status FROM attendance WHERE date >= ? AND date <= ?')
+        .all(from, to);
+    },
+
     /** تعيين حالة موظف في يوم (status = null يمسح الحالة) */
     setAttendance(date, employeeId, status) {
       if (!isIsoDate(date)) throw new Error('تاريخ غير صالح');

@@ -14,6 +14,10 @@ import reportOutgoingFinancial from './pages/report-outgoing-financial.js';
 import reportOutgoingResearch from './pages/report-outgoing-research.js';
 import reportOutgoingBooks from './pages/report-outgoing-books.js';
 import reportIncoming from './pages/report-incoming.js';
+import reportActivity from './pages/report-activity.js';
+import reportAuditYears from './pages/report-audit-years.js';
+import reportMain from './pages/report-main.js';
+import reportAttendance from './pages/report-attendance.js';
 
 // كل مسار يقابله صفحة. لإضافة صفحة جديدة: أنشئ ملفاً في pages/ وأضفه هنا.
 const routes = {
@@ -37,6 +41,10 @@ const routes = {
   '/reports/outgoing-research': reportOutgoingResearch,
   '/reports/outgoing-books': reportOutgoingBooks,
   '/reports/incoming': reportIncoming,
+  '/reports/activity': reportActivity,
+  '/reports/audit-years': reportAuditYears,
+  '/reports/main': reportMain,
+  '/reports/attendance': reportAttendance,
 };
 
 function currentPath() {

@@ -5,7 +5,7 @@ import { attachDatePicker, datePickerHtml, dateNumHtml, formatDateLong, formatDa
 import { getFiscalYear } from '../fiscal-year.js';
 import { esc, formatMoney, requestEdit } from '../utils.js';
 import { bindTableTools, tableToolsHtml } from '../print/table-tools.js';
-import { ATTACHMENT_CATEGORIES, categoryOf } from '../attachment-types.js';
+import { ATTACHMENT_CATEGORIES, categoryOf, fileColumns, onFileChipClick } from '../attachment-types.js';
 
 const dash = '<span class="muted">—</span>';
 
@@ -25,9 +25,13 @@ export function createOutgoingReport({
   categories = ATTACHMENT_CATEGORIES,
   columns, // أعمدة الجدول (اختياري) — الافتراضي أعمدة الصادر
   viewFields, // حقول نافذة العرض الكامل (اختياري)
+  // تقرير يجمع أكثر من سجل (مثل المالية والمرحلية): [{ collection, registerPath, registerTitle, label }]
+  sources = [{ collection, registerPath, registerTitle }],
+  breadcrumb = 'التقارير',
 }) {
+  let sourceFilter = 'all'; // المصدر المختار عند وجود أكثر من سجل
+  const srcOf = (r) => sources[r._src ?? 0];
   const sortIcon = () => icon(sortDir === 'asc' ? 'sortAsc' : 'sortDesc', 14);
-  const attCount = (r) => r.attachments?.length || 0;
   // عمود: label، html(r) للجدول، text(r) للتصدير والطباعة، w عرضه في Excel، sort = عمود الرقم
   const cols = columns ?? [
     { label: 'اسم الجهة', html: (r) => esc(r.entity) || dash, text: (r) => r.entity, cls: 'cell-wrap', w: 30 },
@@ -35,17 +39,8 @@ export function createOutgoingReport({
     { label: 'تاريخ الكتاب', html: (r) => dateNumHtml(r.date) || dash, text: (r) => formatDateNum(r.date), w: 13 },
     { label: 'الموضوع', html: (r) => esc(r.subject) || dash, text: (r) => r.subject, cls: 'cell-long', w: 60 },
   ];
-  // عمود المرفقات (عدد المرفقات) في كل التقارير
-  const allCols = [
-    ...cols,
-    {
-      label: 'المرفقات',
-      html: (r) => (attCount(r) ? `<span class="att-count">${icon('paperclip', 14)} ${attCount(r)}</span>` : dash),
-      text: (r) => attCount(r),
-      cls: 'cell-att',
-      w: 10,
-    },
-  ];
+  // أعمدة الملفات الثلاثة (ملف التقرير، ملف الدائن، ملف الجاري) بأيقونات أنواعها في كل التقارير
+  const allCols = [...cols, ...fileColumns()];
   const view = viewFields ?? [
     { label: 'رقم الكتاب', html: (r) => `<span class="pill">${esc(r.number)}</span>` },
     { label: 'تاريخ الكتاب', html: (r) => esc(formatDateLong(r.date)) },
@@ -63,7 +58,7 @@ export function createOutgoingReport({
       <section class="page-header">
         <span class="dd-icon tone-${tone}">${icon(iconName, 26)}</span>
         <div>
-          <p class="breadcrumb">التقارير</p>
+          <p class="breadcrumb">${breadcrumb}</p>
           <h1>${title}</h1>
         </div>
       </section>
@@ -84,6 +79,15 @@ export function createOutgoingReport({
                 : `<input id="search-num" type="text" inputmode="numeric" dir="ltr" class="num-input" maxlength="7" autocomplete="off" />`
             }
           </div>
+          ${
+            sources.length > 1
+              ? `<div class="field"><span>المصدر</span>
+              <div class="sort-toggle src-toggle" id="src-toggle">
+                <button type="button" data-src="all" class="active">الكل</button>
+                ${sources.map((s, i) => `<button type="button" data-src="${i}">${s.label}</button>`).join('')}
+              </div></div>`
+              : ''
+          }
           <button type="button" class="btn btn-primary" id="btn-search">${icon('search', 18)} بحث</button>
         </div>
       </div>
@@ -194,7 +198,7 @@ export function createOutgoingReport({
       const list = files.filter((f) => categoryOf(f) === c.key);
       return `
         <h4 class="view-sub">${icon(c.icon, 16)} ${c.label} <span class="count">(${list.length})</span></h4>
-        ${list.length ? `<ul class="file-list">${list.map(fileItem).join('')}</ul>` : `<p class="file-empty">لا توجد ${c.label}.</p>`}`;
+        ${list.length ? `<ul class="file-list">${list.map(fileItem).join('')}</ul>` : `<p class="file-empty">لا توجد ملفات في "${c.label}".</p>`}`;
     }).join('');
 
     const { body } = openPanel({
@@ -233,13 +237,13 @@ export function createOutgoingReport({
     if (btn.dataset.act === 'edit') {
       const ok = await confirmDialog({
         title: 'تعديل السجل',
-        message: `سيتم فتح السجل ${rec.number} للتعديل في صفحة "${registerTitle}".`,
+        message: `سيتم فتح السجل ${rec.number} للتعديل في صفحة "${srcOf(rec).registerTitle}".`,
         confirmText: 'تعديل',
         iconName: 'edit',
       });
       if (!ok) return;
-      requestEdit(collection, rec.id);
-      location.hash = '#' + registerPath;
+      requestEdit(srcOf(rec).collection, rec.id);
+      location.hash = '#' + srcOf(rec).registerPath;
     }
 
     if (btn.dataset.act === 'delete') {
@@ -251,7 +255,7 @@ export function createOutgoingReport({
         iconName: 'trash',
       });
       if (!ok) return;
-      await window.api.records.remove(collection, rec.id);
+      await window.api.records.remove(srcOf(rec).collection, rec.id);
       all = all.filter((r) => r !== rec); // بدون إعادة تحميل كل البيانات
       renderTable();
       alertDialog({ title: 'تمت العملية بنجاح', message: `تم حذف السجل ${rec.number}.` });
@@ -295,7 +299,10 @@ export function createOutgoingReport({
   // البحث في قاعدة البيانات مباشرة: السنة المالية + الفترة + رقم التقرير
   async function query() {
     const num = root.querySelector('#search-num').value.trim();
-    all = await window.api.records.list(collection, { year: getFiscalYear(), from: range.from, to: range.to, num: num || undefined });
+    const filters = { year: getFiscalYear(), from: range.from, to: range.to, num: num || undefined };
+    const chosen = sources.map((s, i) => [s, i]).filter(([, i]) => sourceFilter === 'all' || String(i) === sourceFilter);
+    const lists = await Promise.all(chosen.map(([s, i]) => window.api.records.list(s.collection, filters).then((l) => l.map((r) => ({ ...r, _src: i })))));
+    all = lists.flat();
   }
 
   function search() {
@@ -336,6 +343,13 @@ export function createOutgoingReport({
       })
     );
     el.querySelector('#btn-search').addEventListener('click', search);
+    el.querySelector('#src-toggle')?.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-src]');
+      if (!b) return;
+      sourceFilter = b.dataset.src;
+      el.querySelectorAll('#src-toggle [data-src]').forEach((x) => x.classList.toggle('active', x === b));
+      search();
+    });
     const numInput = el.querySelector('#search-num');
     numInput.addEventListener('input', () => {
       numInput.value = numInput.value.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '');
@@ -348,7 +362,10 @@ export function createOutgoingReport({
     el.querySelector('#rep-table').addEventListener('click', (e) => {
       if (e.target.closest('[data-sort-toggle]')) setSort(sortDir === 'asc' ? 'desc' : 'asc');
     });
-    el.querySelector('#rep-table').addEventListener('click', onAction);
+    el.querySelector('#rep-table').addEventListener('click', async (e) => {
+      if (await onFileChipClick(e)) return; // فتح الملف من أيقونته
+      onAction(e);
+    });
     bindTableTools(el.querySelector('.table-card'), exportData);
 
     // الافتراضي: السنة المالية كاملة، مع اللودر أثناء تحميل السجلات

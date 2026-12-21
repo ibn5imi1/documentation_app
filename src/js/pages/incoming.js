@@ -16,8 +16,4 @@ export default createOutgoingRegister({
     { name: 'bookDate', label: 'تاريخ الكتاب', type: 'date' },
   ],
   extraFields: [{ name: 'notes', label: 'ملاحظات', type: 'textarea' }],
-  categories: [
-    { key: 'report', label: 'مرفقات الوارد', icon: 'incoming' },
-    { key: 'other', label: 'مرفقات أخرى', icon: 'paperclip' },
-  ],
 });

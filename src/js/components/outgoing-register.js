@@ -1,7 +1,7 @@
 import { icon } from '../icons.js';
 import { fileIcon, fileType, formatSize } from '../file-icons.js';
 import { alertDialog, confirmDialog, promptDialog } from './modal.js';
-import { ATTACHMENT_CATEGORIES, categoryOf, cleanFileName } from '../attachment-types.js';
+import { ATTACHMENT_CATEGORIES, categoryOf, cleanFileName, fileColumns, onFileChipClick } from '../attachment-types.js';
 import { attachDatePicker, dateNumHtml, datePickerHtml, formatDateNum, toIso } from './date-picker.js';
 import { getFiscalYear } from '../fiscal-year.js';
 import { errMsg, esc, formatMoney, takePendingEdit } from '../utils.js';
@@ -70,6 +70,7 @@ export function createOutgoingRegister({
   extraFields = [],
 }) {
   const allFields = [...leadFields, ...extraFields];
+  const FILE_COLS = fileColumns(); // ملف التقرير، ملف الدائن، ملف الجاري
   const extraNames = allFields.map((x) => x.name);
   const dateFields = allFields.filter((x) => x.type === 'date');
   let fieldPickers = [];
@@ -152,7 +153,7 @@ export function createOutgoingRegister({
 
         <div class="attachments">
           <div class="attachments-head">
-            <h3>${icon('paperclip', 18)} المرفقات <span class="count" id="att-count"></span></h3>
+            <h3>${icon('paperclip', 18)} الملفات <span class="count" id="att-count"></span></h3>
             <div class="att-add-buttons">
               ${categories.map(
                 (c) => `<button type="button" class="btn btn-soft" data-add-category="${c.key}">${icon('plus', 18)} ${c.label}</button>`
@@ -211,7 +212,7 @@ export function createOutgoingRegister({
 
   function renderFileList(list, files, c) {
     if (!files.length) {
-      list.innerHTML = `<li class="file-empty">لا توجد ${c.label}. اضغط زر "${c.label}" للإضافة.</li>`;
+      list.innerHTML = `<li class="file-empty">لا توجد ملفات في "${c.label}". اضغط زر "${c.label}" للإضافة.</li>`;
       return;
     }
 
@@ -257,7 +258,7 @@ export function createOutgoingRegister({
           <th>${entityLabel}</th><th>الموضوع</th>
           ${extraCols.map((x) => `<th>${x.label}</th>`).join('')}
           ${notesCols.map((x) => `<th>${x.label}</th>`).join('')}
-          <th>المرفقات</th><th>إجراءات</th>
+          ${FILE_COLS.map((c) => `<th>${c.label}</th>`).join('')}<th>إجراءات</th>
         </tr></thead>
         <tbody>
           ${sorted
@@ -271,7 +272,7 @@ export function createOutgoingRegister({
               <td class="cell-long">${esc(r.subject) || '<span class="muted">—</span>'}</td>
               ${extraCols.map((x) => `<td class="${x.format ? 'cell-num' : ''}">${displayValue(x, r[x.name])}</td>`).join('')}
               ${notesCols.map((x) => `<td class="cell-long">${displayValue(x, r[x.name])}</td>`).join('')}
-              <td>${r.attachments?.length ? `${icon('paperclip', 14)} ${r.attachments.length}` : '<span class="muted">—</span>'}</td>
+              ${FILE_COLS.map((c) => `<td class="cell-files">${c.html(r)}</td>`).join('')}
               <td class="row-actions">
                 <button type="button" class="icon-btn" data-act="edit" title="تعديل">${icon('edit', 18)}</button>
                 <button type="button" class="icon-btn danger" data-act="delete" title="حذف">${icon('trash', 18)}</button>
@@ -435,8 +436,8 @@ export function createOutgoingRegister({
   async function addAttachment(category) {
     const c = categories.find((x) => x.key === category);
     const name = await promptDialog({
-      title: `إضافة ${c.label.replace('مرفقات', 'مرفق')}`,
-      label: 'اسم المرفق',
+      title: `إضافة ${c.label}`,
+      label: 'اسم الملف',
       confirmText: 'اختيار الملف',
       iconName: 'paperclip',
       sanitize: cleanFileName,
@@ -498,7 +499,7 @@ export function createOutgoingRegister({
       { label: 'الموضوع', get: (r) => r.subject, w: 50 },
       ...extraFields.filter((x) => x.type !== 'textarea').map((x) => ({ label: x.label, get: (r) => (x.format === 'money' ? formatMoney(r[x.name]) : r[x.name]), w: 16 })),
       ...allFields.filter((x) => x.type === 'textarea').map((x) => ({ label: x.label, get: (r) => r[x.name], w: 30 })),
-      { label: 'عدد المرفقات', get: (r) => r.attachments?.length || '', w: 10 },
+      ...FILE_COLS.map((c) => ({ label: c.label, get: c.text, w: c.w })),
     ];
     const sorted = [...records].sort((a, b) => (numOf(a.number) || 0) - (numOf(b.number) || 0));
     return {
@@ -571,7 +572,10 @@ export function createOutgoingRegister({
     el.querySelector('#btn-new').addEventListener('click', () => loadForm(emptyForm()));
     el.querySelectorAll('[data-add-category]').forEach((b) => b.addEventListener('click', () => addAttachment(b.dataset.addCategory)));
     el.querySelectorAll('[data-list]').forEach((l) => l.addEventListener('click', onFileAction));
-    el.querySelector('#records').addEventListener('click', onRecordAction);
+    el.querySelector('#records').addEventListener('click', async (e) => {
+      if (await onFileChipClick(e)) return; // فتح الملف من أيقونته
+      onRecordAction(e);
+    });
     bindTableTools(el.querySelector('.table-card'), exportData);
   }
 

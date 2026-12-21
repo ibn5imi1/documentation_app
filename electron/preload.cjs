@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('api', {
   attendance: {
     day: (date) => ipcRenderer.invoke('attendance:day', date), // { employeeId: 'present' | 'absent' | 'leave' }
     set: (date, employeeId, status) => ipcRenderer.invoke('attendance:set', date, employeeId, status), // status = null للمسح
+    range: (from, to) => ipcRenderer.invoke('attendance:range', from, to), // [{ date, employeeId, status }]
     month: (year, month) => ipcRenderer.invoke('attendance:month', year, month), // [{ date, employeeId, status }]
     fillMonth: (year, month) => ipcRenderer.invoke('attendance:fill-month', year, month),
   },

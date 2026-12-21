@@ -14,10 +14,6 @@ export default createOutgoingReport({
   iconName: 'incoming',
   tone: 'violet',
   numberLabel: 'رقم الوارد',
-  categories: [
-    { key: 'report', label: 'مرفقات الوارد', icon: 'incoming' },
-    { key: 'other', label: 'مرفقات أخرى', icon: 'paperclip' },
-  ],
   columns: [
     { label: 'رقم الكتاب', html: (r) => esc(r.bookNumber) || dash, text: (r) => r.bookNumber, cls: 'cell-wrap-sm', w: 14 },
     { label: 'تاريخ الكتاب', html: (r) => dateHtml(r.bookDate), text: (r) => formatDateNum(r.bookDate), w: 13 },
