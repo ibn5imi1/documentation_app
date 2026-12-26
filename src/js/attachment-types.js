@@ -4,8 +4,8 @@ import { esc } from './utils.js';
 // أنواع الملفات: كل ملف يتبع نوعاً واحداً (نفسها في كل الصفحات)
 export const ATTACHMENT_CATEGORIES = [
   { key: 'report', label: 'ملف التقرير', icon: 'books' },
-  { key: 'creditor', label: 'ملف الدائن', icon: 'financial' },
-  { key: 'current', label: 'ملف الجاري', icon: 'layers' },
+  { key: 'creditor', label: 'الملف الدائم', icon: 'financial' },
+  { key: 'current', label: 'الملف الجاري', icon: 'layers' },
 ];
 
 // الملفات القديمة (بدون نوع أو بنوع لم يعد موجوداً) تُعتبر من ملف التقرير
@@ -28,7 +28,7 @@ export function fileChipsHtml(files) {
     .join('')}</div>`;
 }
 
-/** ثلاثة أعمدة للجداول: ملف التقرير، ملف الدائن، ملف الجاري */
+/** ثلاثة أعمدة للجداول: ملف التقرير، الملف الدائم، الملف الجاري */
 export const fileColumns = () =>
   ATTACHMENT_CATEGORIES.map((c) => ({
     label: c.label,

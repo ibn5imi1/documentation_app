@@ -7,7 +7,7 @@ export const reportPages = [
   { path: '/reports/incoming', label: 'سجل الوارد', hint: 'تقرير', icon: 'incoming', tone: 'violet' },
   { path: '/reports/activity', label: 'سجل مراقبة النشاط', hint: 'تقرير', icon: 'activity', tone: 'rose' },
   { path: '/reports/audit-years', label: 'سجل متابعة سنوات التدقيق', hint: 'تقرير', icon: 'audit', tone: 'violet' },
-  { path: '/reports/main', label: 'الملف الدائن والجاري', hint: 'تقرير', icon: 'layers', tone: 'indigo' },
+  { path: '/reports/main', label: 'الملف الدائم والجاري', hint: 'تقرير', icon: 'layers', tone: 'indigo' },
   { path: '/reports/attendance', label: 'تقرير سجل الحضور', hint: 'يومي · شهري · لكل موظف · سنوي', icon: 'attendance', tone: 'emerald' },
 ];
 

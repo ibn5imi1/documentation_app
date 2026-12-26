@@ -39,7 +39,7 @@ export function createOutgoingReport({
     { label: 'تاريخ الكتاب', html: (r) => dateNumHtml(r.date) || dash, text: (r) => formatDateNum(r.date), w: 13 },
     { label: 'الموضوع', html: (r) => esc(r.subject) || dash, text: (r) => r.subject, cls: 'cell-long', w: 60 },
   ];
-  // أعمدة الملفات الثلاثة (ملف التقرير، ملف الدائن، ملف الجاري) بأيقونات أنواعها في كل التقارير
+  // أعمدة الملفات الثلاثة (ملف التقرير، الملف الدائم، الملف الجاري) بأيقونات أنواعها في كل التقارير
   const allCols = [...cols, ...fileColumns()];
   const view = viewFields ?? [
     { label: 'رقم الكتاب', html: (r) => `<span class="pill">${esc(r.number)}</span>` },

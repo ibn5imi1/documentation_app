@@ -1,4 +1,4 @@
-// أعمدة مشتركة لتقارير البيانات المالية (مراقبة النشاط، الملف الدائن والجاري، سنوات التدقيق)
+// أعمدة مشتركة لتقارير البيانات المالية (مراقبة النشاط، الملف الدائم والجاري، سنوات التدقيق)
 import { dateNumHtml, formatDateNum } from '../components/date-picker.js';
 import { esc, formatMoney } from '../utils.js';
 

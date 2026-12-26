@@ -70,7 +70,7 @@ export function createOutgoingRegister({
   extraFields = [],
 }) {
   const allFields = [...leadFields, ...extraFields];
-  const FILE_COLS = fileColumns(); // ملف التقرير، ملف الدائن، ملف الجاري
+  const FILE_COLS = fileColumns(); // ملف التقرير، الملف الدائم، الملف الجاري
   const extraNames = allFields.map((x) => x.name);
   const dateFields = allFields.filter((x) => x.type === 'date');
   let fieldPickers = [];
